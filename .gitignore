@@ -17,7 +17,7 @@ build/
 *.egg-info/
 
 # IDEs / OS
-.idea/
+/.idea/
 .vscode/
 .DS_Store
 
