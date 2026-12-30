@@ -17,6 +17,10 @@ At this stage, documentation, user research, and carefully scoped design proposa
 5. Add automated tests when executable behavior is introduced or changed. Include normal cases, invalid input, and platform-specific behavior where relevant.
 6. Open a pull request with a concise summary, motivation, and verification details.
 
+## Code documentation
+
+Use Python's [PEP 257: Docstring Conventions](https://peps.python.org/pep-0257/) for code documentation. Write docstrings for public modules, classes, and functions where they clarify purpose or usage; use triple double quotes and follow PEP 257's summary-line and multi-line formatting guidance. Keep comments focused on implementation details rather than repeating API documentation.
+
 ## Commits, versions, and Git Flow
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages:
@@ -42,7 +46,7 @@ Use the helper’s corresponding start/finish operations rather than bypassing t
 
 There is currently no supported setup or test command. Until supported setup instructions and a test configuration are established, contributors should limit claims of verification to checks that actually exist and can be run. Do not report the sample `main.py` as a working CLI check.
 
-When implementation begins, the repository should document reproducible setup, test, lint, and formatting commands here. The declared direction is Python 3.12+ with Typer and Jinja2; dependency compatibility and code conventions still need validation as implementation proceeds.
+When implementation begins, the repository should document reproducible setup, test, lint, and formatting commands here. The declared direction is Python 3.12+ with Typer and Jinja2; dependency compatibility still needs validation as implementation proceeds. Python code documentation follows PEP 257.
 
 ## Pull request expectations
 
