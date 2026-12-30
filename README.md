@@ -8,7 +8,7 @@ Modest IoT is built around thoughtful, local-first connected systems. Its projec
 
 ## Project status
 
-The CLI is a roadmap project and is not ready for installation or use. In particular, this repository currently has no package/dependency manifest, command implementation, automated test suite, or supported release. Examples of future commands in design documents are illustrative, not executable.
+The CLI is a roadmap project and is not ready for installation or use. In particular, this repository currently has no command implementation, automated test suite, or supported release. Examples of future commands in design documents are illustrative, not executable.
 
 The public Modest IoT website labels the `miot` CLI as Phase 1 roadmap work. Roadmap descriptions are plans, not availability or delivery guarantees.
 
@@ -26,7 +26,7 @@ These capabilities are design goals, not features available in this repository t
 
 ## Intended technical direction
 
-The current ecosystem vision proposes Python 3.11 or newer, Typer for the command-line interface, Jinja2 for generation templates, and JSON/YAML component metadata. These choices describe the intended design; implementation and supported versions have not yet been established in this repository.
+The planned stack targets Python 3.12 or newer, with Typer for the command-line interface, Jinja2 for generation templates, and JSON/YAML component metadata. Initial Python and runtime dependency constraints are declared in `pyproject.toml`; compatibility still needs validation as implementation proceeds.
 
 ## Installation and usage
 

@@ -41,13 +41,13 @@ The CLI needs a cross-platform command-line interface, a maintainable way to gen
 
 ### Decision
 
-The planned stack is Python 3.11 or newer, Typer for the command-line interface, and Jinja2 for project templates. JSON or YAML files are the proposed format for component metadata. Exact dependencies and versions remain to be established in implementation.
+The planned stack targets Python 3.12 or newer, with Typer for the command-line interface and Jinja2 for project templates. JSON or YAML files are the proposed format for component metadata. Initial Python and runtime dependency constraints are declared in `pyproject.toml` and remain subject to validation during implementation.
 
 ### Consequences
 
 - A future package should declare and test its supported Python and dependency versions.
 - Templates and metadata should be reviewed as product inputs, with validation for malformed or incompatible values.
-- This decision does not mean the repository currently has a Python package, dependencies, or working Typer application.
+- This decision does not mean the repository currently has a working Typer application.
 
 ## ADR-003: Drive generation from component metadata and templates
 

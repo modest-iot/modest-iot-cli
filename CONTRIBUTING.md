@@ -4,7 +4,7 @@ Thank you for your interest in Modest IoT CLI (`miot`). Contributions can help s
 
 ## Current project state
 
-This repository is an early scaffold. It does not yet contain an installable Python package, a working `miot` command, a dependency manifest, automated tests, or CI checks. The current `main.py` is an IDE sample, not the CLI entry point. Please do not assume that planned commands or test instructions are already available.
+This repository is an early scaffold. It does not yet contain an installable Python package, a working `miot` command, automated tests, or CI checks. Initial package metadata and dependency constraints are declared in `pyproject.toml`; the current `main.py` is an IDE sample, not the CLI entry point. Please do not assume that planned commands or test instructions are already available.
 
 At this stage, documentation, user research, and carefully scoped design proposals are especially useful. If you want to propose a feature or a substantial architectural change, open or discuss an issue first so the direction can be agreed before implementation.
 
@@ -40,9 +40,9 @@ Use the helper’s corresponding start/finish operations rather than bypassing t
 
 ## Development and verification
 
-There is currently no supported setup or test command. Until a package manifest and test configuration are added, contributors should limit claims of verification to checks that actually exist and can be run. Do not report the sample `main.py` as a working CLI check.
+There is currently no supported setup or test command. Until supported setup instructions and a test configuration are established, contributors should limit claims of verification to checks that actually exist and can be run. Do not report the sample `main.py` as a working CLI check.
 
-When implementation begins, the repository should document reproducible setup, test, lint, and formatting commands here. Future implementation is expected to follow the project’s documented Python 3.11+ / Typer / Jinja2 direction, but no dependency versions or code conventions have yet been established by the repository.
+When implementation begins, the repository should document reproducible setup, test, lint, and formatting commands here. The declared direction is Python 3.12+ with Typer and Jinja2; dependency compatibility and code conventions still need validation as implementation proceeds.
 
 ## Pull request expectations
 
