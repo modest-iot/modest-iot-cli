@@ -17,6 +17,27 @@ At this stage, documentation, user research, and carefully scoped design proposa
 5. Add automated tests when executable behavior is introduced or changed. Include normal cases, invalid input, and platform-specific behavior where relevant.
 6. Open a pull request with a concise summary, motivation, and verification details.
 
+## Commits, versions, and Git Flow
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages:
+
+```text
+<type>[optional scope][!]: <description>
+```
+
+Use a concise description of the change. Common types include `feat` for a feature, `fix` for a bug fix, `docs` for documentation, `test` for tests, `refactor` for behavior-preserving code changes, and `chore` for maintenance. For example: `feat(scaffolding): add project template selection` or `docs: clarify the project status`. Mark a breaking change with `!` (for example, `feat(config)!: replace the config format`) and explain it in a `BREAKING CHANGE:` footer.
+
+Use [Semantic Versioning](https://semver.org/) for releases, in `MAJOR.MINOR.PATCH` order. A backward-compatible feature (`feat`) indicates a minor release; a backward-compatible bug fix (`fix`) indicates a patch release; a breaking change indicates a major release. Other commit types do not by themselves require a version bump. Keep the changelog aligned with [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and only list shipped changes in a release. This project has not published a release yet, so do not imply that a version is already supported.
+
+Use Git Flow Helper for Git Flow branch operations, following these branch roles and routes:
+
+- `main` contains released code; `develop` is the integration branch.
+- Start `feature/<description>` and `bugfix/<description>` branches from `develop`, then finish them back into `develop`.
+- Start `release/<version>` branches from `develop`; finish releases into both `main` and `develop`, and tag the release on `main`.
+- Start `hotfix/<description>` branches from `main`; finish hotfixes into both `main` and `develop`.
+
+Use the helper’s corresponding start/finish operations rather than bypassing these routes. If its configured branch names or behavior differ, confirm the project configuration with a maintainer before starting or finishing a flow branch.
+
 ## Development and verification
 
 There is currently no supported setup or test command. Until a package manifest and test configuration are added, contributors should limit claims of verification to checks that actually exist and can be run. Do not report the sample `main.py` as a working CLI check.
