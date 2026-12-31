@@ -109,7 +109,10 @@ package "Project Design and Scaffolding" as Project {
     relative_path: str
     content: str
   }
-  class InitializeProject <<application service>>
+  class InitializeProjectCommand <<command>> {
+    project: ProjectSpecification
+  }
+  class InitializeProjectCommandHandler <<command handler>>
   interface ComponentCatalogQuery <<boundary contract>>
   interface BoardProfileQuery <<boundary contract>>
   interface TemplateRenderer
@@ -142,14 +145,15 @@ package "Project Design and Scaffolding" as Project {
   CompatibilityPolicy ..> ComponentSummary
   CompatibilityPolicy ..> BoardProfile
   BoardTarget ..> BoardProfile : resolves canonical board id
-  InitializeProject ..> ProjectSpecification
-  InitializeProject ..> CompatibilityPolicy
-  InitializeProject ..> ComponentCatalogQuery
-  InitializeProject ..> BoardProfileQuery
-  InitializeProject ..> ProjectLayoutPlanner
-  InitializeProject ..> TemplateRenderer
-  InitializeProject ..> ProjectWriter
-  InitializeProject ..> ProjectGenerationPlan
+  InitializeProjectCommandHandler ..> InitializeProjectCommand : handles
+  InitializeProjectCommandHandler ..> ProjectSpecification
+  InitializeProjectCommandHandler ..> CompatibilityPolicy
+  InitializeProjectCommandHandler ..> ComponentCatalogQuery
+  InitializeProjectCommandHandler ..> BoardProfileQuery
+  InitializeProjectCommandHandler ..> ProjectLayoutPlanner
+  InitializeProjectCommandHandler ..> TemplateRenderer
+  InitializeProjectCommandHandler ..> ProjectWriter
+  InitializeProjectCommandHandler ..> ProjectGenerationPlan
   ProjectLayoutPlanner ..> ProjectSpecification
   ProjectLayoutPlanner ..> ProjectGenerationPlan : selects required files
   ProjectLayoutPlanner ..> BoardProfile : resolves integration target ids
@@ -253,8 +257,8 @@ TyperCommandAdapter ..> CommandSpecification : defines command syntax
 TyperCommandAdapter ..> CommandLineRequest : parses raw values
 TyperCommandAdapter ..> ProjectRequestMapper
 ProjectRequestMapper ..> CommandLineRequest
-ProjectRequestMapper ..> ProjectSpecification : maps to typed selection
-ProjectRequestMapper ..> InitializeProject : invokes with typed request
+ProjectRequestMapper ..> InitializeProjectCommand : maps to typed command
+TyperCommandAdapter ..> InitializeProjectCommandHandler : sends command
 TyperCommandAdapter ..> ListCatalog
 TyperCommandAdapter ..> RunDoctor
 TyperCommandAdapter ..> SyncAgentGuidance
@@ -294,6 +298,8 @@ note bottom
   an optional simulator board ID, keeping tool-specific naming out of CLI selections.
   The generation plan lists file specifications; rendering produces file content,
   and the writer handles only rendered files.
+  The CLI sends a typed project-generation command to its context-owned handler;
+  a dispatcher remains optional technical plumbing.
   The Shared Kernel is a candidate subset jointly governed by participating contexts,
   not an additional bounded context.
   The diagram does not describe implemented classes or guarantee platform support.
