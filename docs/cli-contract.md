@@ -1,8 +1,8 @@
 # Planned CLI and JSON Contract
 
-> **Status:** This is the planned interface contract for implementation, not an available or supported command. The repository does not yet contain a working `miot` CLI. Product behavior remains governed by the [user stories](user-stories.md), and supported project combinations by the [compatibility matrix](compatibility-matrix.md).
+> **Status:** This is the CLI interface contract; the CLI foundation and `miot catalog` are implemented, while `init`, `doctor`, `agent sync`, and `docs` remain planned. There is no supported CLI release or validated project-generation target. Product behavior remains governed by the [user stories](user-stories.md), and supported project combinations by the [compatibility matrix](compatibility-matrix.md).
 
-This document defines command syntax, input rules, process exit codes, and the stable JSON result shape. It does not claim that any edition, integration, board, component, guidance pack, or generated project is supported. A recognized option value can still be rejected by compatibility validation.
+This document defines command syntax, input rules, process exit codes, and the stable JSON result shape. It does not claim that any edition, integration, board, component, guidance pack, or generated project is supported. A recognized option value can still be rejected by compatibility validation; the bundled catalog currently contains no evidence-verified supported components.
 
 ## Invocation rules
 

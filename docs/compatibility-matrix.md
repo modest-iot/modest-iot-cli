@@ -1,6 +1,6 @@
 # Supported Combination Matrix
 
-> **Status:** This is the proposed Phase 1 compatibility baseline for `miot`, not a claim that the CLI or project generation is implemented. No generated project has yet been validated by this repository.
+> **Status:** This is the proposed Phase 1 compatibility baseline for `miot`. Metadata validation and fail-closed compatibility checks are implemented, but no generated project has yet been validated by this repository, so no target combination is currently supported.
 
 ## Baseline and terms
 
