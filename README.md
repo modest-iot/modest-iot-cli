@@ -26,17 +26,17 @@ These capabilities are design goals, not features available in this repository t
 
 ### Planned command summary
 
-The commands and parameters below summarize the proposed interface. They are roadmap items, not executable commands; supported values, option details, and compatibility rules must be verified before implementation. The earlier `--platform` proposal bundled build integration, IDE, and simulator choices; the current model separates those dimensions.
+The commands and parameters below summarize the planned interface. They are roadmap items, not executable commands; supported combinations must still be verified before implementation. See the [planned CLI and JSON contract](docs/cli-contract.md) for exact syntax, defaults, validation, exit codes, and payload schemas. The earlier `--platform` proposal bundled build integration, IDE, and simulator choices; the current model separates those dimensions.
 
 | Command | Planned parameters | Planned capability |
 |---|---|---|
-| `miot init <name>` | `--edition`, `--build-integration` (`arduino-cli` or `platformio`), `--board`, `--sensor`, `--actuator`, and `--connectivity`; optional `--ide` (`arduino-ide` or `clion`) and `--simulator` (`wokwi`) | Generate an integration-specific project for a selected board and components. These are candidate values, not supported combinations; see [Supported Combination Matrix](docs/compatibility-matrix.md). |
+| `miot init <name>` | Required `--edition`, `--build-integration`, and `--board`; repeatable `--sensor`, `--actuator`, and `--config`; optional `--connectivity`, `--ide`, `--simulator`, and `--json` | Generate an integration-specific project for a selected board and components. Recognized values are not necessarily supported combinations; see [Supported Combination Matrix](docs/compatibility-matrix.md). |
 | `miot catalog` | `--json` for machine-readable output | List supported sensors, actuators, and connectivity drivers, with verified constraints such as pins, minimum sample period, bus type, and dependencies. |
-| `miot agent sync` | Target and update options are not yet defined; proposed targets include `.junie/`, `.cursorrules`, and `.github/copilot-instructions.md` | Copy or update matching, versioned assistant guidance while identifying its source and protecting user-authored files. This workflow is optional. |
-| `miot doctor` | Specific options are not yet defined | Check relevant installed toolchains, project manifest validity, and declared compatibility with Ecosystem Train `2027.1`; report facts without installing tools or claiming to build or test hardware. |
+| `miot agent sync` | Required `--scope`; optional `--destination` and `--json` | Copy or update matching, versioned assistant guidance while identifying its source and protecting user-authored files. This workflow is optional. |
+| `miot doctor` | Optional `--project-root` and `--json` | Check relevant installed toolchains, project manifest validity, and declared compatibility with Ecosystem Train `2027.1`; report facts without installing tools or claiming to build or test hardware. |
 | `miot docs` | `--json` to print the documentation URL without opening a browser | Open the canonical Modest IoT documentation in interactive use, with a useful fallback when a browser is unavailable. |
 
-The compatibility matrix is the reference for proposed edition/build integration/board combinations. IDE and simulator choices are separate concerns, and component selections must also pass versioned metadata validation. These option names are proposals; exact syntax, defaults, and stable machine-readable output contracts remain to be established during implementation.
+The compatibility matrix is the reference for proposed edition/build integration/board combinations. IDE and simulator choices are separate concerns, and component selections must also pass versioned metadata validation. The CLI contract defines the planned syntax and JSON schema; implementation and support verification remain pending.
 
 ## Intended technical direction
 

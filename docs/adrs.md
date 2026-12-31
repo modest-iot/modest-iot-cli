@@ -87,6 +87,7 @@ Provide a documented machine-readable `--json` output contract and an optional `
 ### Consequences
 
 - Machine-readable output should be versioned or changed compatibly and tested independently of terminal presentation.
+- The planned command syntax, exit codes, and schema version 1 payloads are defined in the [CLI and JSON contract](cli-contract.md); implementation and release remain pending.
 - `agent sync` must document what it reads and writes and must avoid silently overwriting user-authored content.
 - Synchronization remains optional and does not imply a required AI service or network connection; any such requirement must be explicit.
 - Neither capability is available in the current repository; examples in the ecosystem vision are not executable commands here.
