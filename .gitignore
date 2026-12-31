@@ -23,4 +23,4 @@ build/
 
 # Local environment files
 .env
-/.junie/plans/acceptance-test-plan.md
+/.junie/
