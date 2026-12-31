@@ -15,6 +15,8 @@ JsonValue: TypeAlias = (
 
 
 class CommandName(StrEnum):
+    """Names of CLI commands represented by shared request/result contracts."""
+
     INIT = "init"
     CATALOG = "catalog"
     DOCTOR = "doctor"
@@ -23,6 +25,8 @@ class CommandName(StrEnum):
 
 
 class ExitCode(IntEnum):
+    """Process statuses used by the documented CLI contract."""
+
     SUCCESS = 0
     OPERATION_FAILED = 1
     INPUT_ERROR = 2
@@ -42,10 +46,18 @@ class ResultContractError(ContractError):
 
 @dataclass(frozen=True, slots=True)
 class CommandRequest:
+    """Command input payload passed from the CLI boundary to command logic.
+
+    Attributes:
+        command: A known command name, normalized to ``CommandName``.
+        inputs: Command arguments keyed by string names.
+    """
+
     command: CommandName | str
     inputs: Mapping[str, JsonValue]
 
     def __post_init__(self) -> None:
+        """Normalize the command name and reject malformed input mappings."""
         try:
             command = CommandName(self.command)
         except (TypeError, ValueError) as error:
@@ -77,11 +89,20 @@ _RESULT_KINDS = {
 
 @dataclass(frozen=True, slots=True)
 class CommandResult:
+    """Validated outcome for a dispatched command.
+
+    Attributes:
+        command: The command that produced this result.
+        result: Command-specific JSON data containing a recognized ``kind``.
+        exit_code: The process status associated with the outcome.
+    """
+
     command: CommandName | str
     result: Mapping[str, JsonValue]
     exit_code: ExitCode = ExitCode.SUCCESS
 
     def __post_init__(self) -> None:
+        """Normalize and validate the command, result kind, and exit status."""
         try:
             command = CommandName(self.command)
         except (TypeError, ValueError) as error:
@@ -105,6 +126,7 @@ class CommandResult:
         object.__setattr__(self, "exit_code", exit_code)
 
     def envelope(self) -> dict[str, JsonValue]:
+        """Return the schema-v1 JSON object for this command result."""
         return {
             "schema_version": 1,
             "command": self.command.value,
@@ -113,7 +135,11 @@ class CommandResult:
 
 
 def serialize_result(result: CommandResult) -> str:
-    """Serialize one schema-v1 JSON envelope, terminated by a newline."""
+    """Serialize a schema-v1 result envelope as compact JSON plus a newline.
+
+    Raises:
+        ResultContractError: If the result contains values unsupported by JSON.
+    """
     try:
         encoded = json.dumps(
             result.envelope(),
@@ -133,7 +159,11 @@ def write_result(
     human_output: str | None = None,
     stdout: TextIO | None = None,
 ) -> ExitCode:
-    """Write a dispatched result to stdout without emitting stderr diagnostics."""
+    """Write a dispatched result to stdout and return its process status.
+
+    JSON mode emits the schema-v1 envelope; human mode requires ``human_output``.
+    This function never writes diagnostics to stderr.
+    """
     stream = stdout if stdout is not None else sys.stdout
     if json_output:
         stream.write(serialize_result(result))
@@ -145,7 +175,7 @@ def write_result(
 
 
 def write_input_error(message: str, *, stderr: TextIO | None = None) -> ExitCode:
-    """Write a pre-dispatch diagnostic to stderr and return its contract status."""
+    """Write a pre-dispatch diagnostic to stderr and return the input-error status."""
     stream = stderr if stderr is not None else sys.stderr
     stream.write(f"{message.rstrip()}\n")
     return ExitCode.INPUT_ERROR
@@ -153,6 +183,12 @@ def write_input_error(message: str, *, stderr: TextIO | None = None) -> ExitCode
 
 @dataclass(frozen=True, slots=True)
 class ProjectManifest:
+    """Schema-v1 project metadata consumed by generation and diagnostic commands.
+
+    Optional values remain ``None`` when the corresponding project selection is
+    absent. The manifest records target metadata without asserting hardware support.
+    """
+
     schema_version: int
     framework_edition: str | None
     framework_release: str | None
@@ -162,6 +198,7 @@ class ProjectManifest:
     simulator: str | None
 
     def __post_init__(self) -> None:
+        """Require schema version 1 and valid optional identifiers."""
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ProjectManifestError("Unsupported project manifest schema version.")
         _validate_optional_identifier(
@@ -178,6 +215,10 @@ class ProjectManifest:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> ProjectManifest:
+        """Build a manifest from a mapping containing all schema-v1 fields.
+
+        Unknown properties are ignored to allow forward-compatible readers.
+        """
         if not isinstance(value, Mapping):
             raise ProjectManifestError("Project manifest must be a JSON object.")
         fields = (
@@ -196,6 +237,7 @@ class ProjectManifest:
 
     @classmethod
     def from_json(cls, source: str | bytes) -> ProjectManifest:
+        """Parse and validate a JSON-encoded project manifest."""
         try:
             value = json.loads(source)
         except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as error:
@@ -206,6 +248,7 @@ class ProjectManifest:
 
     @classmethod
     def read(cls, path: str | Path) -> ProjectManifest:
+        """Read and validate a manifest file from ``path``."""
         try:
             source = Path(path).read_bytes()
         except OSError as error:
@@ -213,6 +256,7 @@ class ProjectManifest:
         return cls.from_json(source)
 
     def to_dict(self) -> dict[str, JsonValue]:
+        """Return the manifest fields as a JSON-compatible dictionary."""
         return {
             "schema_version": self.schema_version,
             "framework_edition": self.framework_edition,
@@ -224,15 +268,18 @@ class ProjectManifest:
         }
 
     def to_json(self) -> str:
+        """Serialize the manifest as indented JSON with a trailing newline."""
         return f"{json.dumps(self.to_dict(), ensure_ascii=False, indent=2)}\n"
 
     def write(self, path: str | Path) -> None:
+        """Write the manifest to ``path`` as UTF-8 JSON."""
         Path(path).write_text(self.to_json(), encoding="utf-8")
 
 
 def _validate_optional_identifier(
     name: str, value: object, allowed: set[str] | None = None
 ) -> None:
+    """Validate a nullable string field and, when provided, its allowed values."""
     if value is None:
         return
     if not isinstance(value, str) or not value:

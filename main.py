@@ -1,3 +1,5 @@
+"""Compatibility entry point for running the ``miot`` CLI from the repository."""
+
 from modest_iot_cli.cli import main
 
 
