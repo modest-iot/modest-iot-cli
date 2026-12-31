@@ -1,4 +1,12 @@
+<p align="center">
+  <img src="assets/branding/logo.png" alt="Modest IoT CLI logo" width="240">
+</p>
+
 # Modest IoT CLI (`miot`)
+
+[![Project status: roadmap](https://img.shields.io/badge/status-roadmap-blue.svg)](https://modest-iot.com/docs/ecosystem/roadmap)
+[![Python: 3.12+](https://img.shields.io/badge/python-%3E%3D3.12-blue.svg)](pyproject.toml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
 
 > **Status: early development.** The CLI is planned, but this repository does not yet contain an installable package or working `miot` command. The current `main.py` is an IDE starter sample.
 
