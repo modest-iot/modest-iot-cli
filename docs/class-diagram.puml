@@ -20,6 +20,9 @@ package "provisional value types" as Shared {
   class FrameworkRelease <<frozen dataclass>> {
     value: str
   }
+  class EcosystemTrainVersion <<frozen dataclass>> {
+    value: str
+  }
   enum BuildIntegration <<StrEnum>> {
     ARDUINO_CLI
     PLATFORMIO
@@ -90,6 +93,14 @@ package "scaffolding" as Project {
   class ResolvedSimulationScenario <<boundary contract, frozen dataclass>> {
     scenario_id: str
   }
+  class SimulationScenarioMapping <<boundary contract, frozen dataclass>> {
+    scenario_id: str
+    framework_release: FrameworkRelease
+    component_ids: frozenset[ComponentId]
+    source: str
+    version: str
+    reference: str
+  }
   class DeviceSpecification <<frozen dataclass>> {
     sensor_ids: tuple[ComponentId, ...]
     actuator_ids: tuple[ComponentId, ...]
@@ -99,7 +110,11 @@ package "scaffolding" as Project {
     values: Mapping[str, object]
   }
   class CompatibilityEvidence <<boundary contract, frozen dataclass>> {
+    framework_edition: FrameworkEdition
     framework_release: FrameworkRelease
+    board_id: BoardId
+    build_integration: BuildIntegration
+    ide: IDEKind | None
     source: str
     version: str
     reference: str
@@ -111,6 +126,7 @@ package "scaffolding" as Project {
     supported_editions: frozenset[FrameworkEdition]
     supported_build_integrations: frozenset[BuildIntegration]
     supported_board_ids: frozenset[BoardId]
+    dependencies: frozenset[ComponentId]
     configuration_schema: Mapping[str, ConfigurationField]
     resource_requirements: tuple[ResourceRequirement, ...]
   }
@@ -119,6 +135,7 @@ package "scaffolding" as Project {
     framework_release: FrameworkRelease
     build_target_ids: Mapping[BuildIntegration, str]
     wokwi_board_id: str | None
+    simulation_scenarios: tuple[SimulationScenarioMapping, ...]
   }
   class ValidatedProjectSelection <<boundary contract, frozen dataclass>> {
     project: ProjectSpecification
@@ -145,15 +162,17 @@ package "scaffolding" as Project {
     UNSUPPORTED_SELECTION
     UNSUPPORTED_FRAMEWORK_RELEASE
     UNKNOWN_COMPONENT
+    BOARD_PROFILE_NOT_FOUND
+    UNSATISFIED_COMPONENT_DEPENDENCY
     INVALID_COMPONENT_CONFIGURATION
     RESOURCE_CONFLICT
     UNVERIFIED_SIMULATION_SCENARIO
   }
   class CompatibilityPolicy <<domain service>> {
-    validate(project: ProjectSpecification, components: tuple[ComponentSummary, ...], board_profile: BoardProfile, evidence: CompatibilityEvidence) -> CompatibilityResult
+    validate(project: ProjectSpecification, components: tuple[ComponentSummary, ...], board_profile: BoardProfile | None, evidence: CompatibilityEvidence | None) -> CompatibilityResult
   }
   interface CompatibilityRule <<candidate Protocol>> {
-    evaluate(project: ProjectSpecification, components: tuple[ComponentSummary, ...], board_profile: BoardProfile, evidence: CompatibilityEvidence) -> tuple[CompatibilityViolation, ...]
+    evaluate(project: ProjectSpecification, components: tuple[ComponentSummary, ...], board_profile: BoardProfile | None, evidence: CompatibilityEvidence | None) -> tuple[CompatibilityViolation, ...]
   }
   class ProjectGenerationPlan <<frozen dataclass>> {
     files: tuple["ProjectFileSpecification", ...]
@@ -242,17 +261,20 @@ package "scaffolding" as Project {
   }
   class ProjectRequestMapper <<adapter>>
   class ComponentCatalogReaderAdapter <<adapter>>
+  interface CompatibilityEvidenceReader <<boundary contract, Protocol>> {
+    find_for_selection(framework_edition: FrameworkEdition, framework_release: FrameworkRelease, board_id: BoardId, build_integration: BuildIntegration, ide: IDEKind | None) -> CompatibilityEvidence | None
+  }
   interface ComponentCatalogReader <<boundary contract, Protocol>> {
-    find_by_ids(ids: tuple[ComponentId, ...]) -> tuple[ComponentSummary, ...]
+    find_by_ids(ids: tuple[ComponentId, ...], framework_release: FrameworkRelease) -> tuple[ComponentSummary, ...]
   }
   interface BoardProfileReader <<boundary contract, Protocol>> {
-    find_by_id(board_id: BoardId) -> BoardProfile | None
+    find_by_id(board_id: BoardId, framework_release: FrameworkRelease) -> BoardProfile | None
   }
   interface TemplateRenderer <<Protocol>> {
     render(specification: ProjectFileSpecification, context: ProjectRenderContext) -> RenderedProjectFile
   }
   interface ProjectWriter <<Protocol>> {
-    check_conflicts(project_root: Path, files: Sequence[RenderedProjectFile]) -> tuple[str, ...]
+    check_conflicts(project_root: Path, files: Sequence[RenderedProjectFile]) -> tuple[str, ...] (raises OSError)
     write(project_root: Path, files: Sequence[RenderedProjectFile]) -> ProjectWriteResult
   }
   class JinjaTemplateRenderer <<adapter>>
@@ -290,8 +312,9 @@ package "scaffolding" as Project {
   InitializeProjectHandler ..> InitializeProjectCommand
   InitializeProjectHandler ..> ProjectGenerationCoordinator : delegates generation
   InitializeProjectHandler ..> ProjectGenerationResult : handles command
-  ProjectGenerationCoordinator ..> ComponentCatalogReader : loads component summaries
-  ProjectGenerationCoordinator ..> BoardProfileReader : loads verified board profile
+  ProjectGenerationCoordinator ..> ComponentCatalogReader : loads summaries for selected release
+  ProjectGenerationCoordinator ..> BoardProfileReader : loads board profile for selected release
+  ProjectGenerationCoordinator ..> CompatibilityEvidenceReader : loads versioned evidence for selected edition, release, board, integration, and optional IDE
   ProjectGenerationCoordinator ..> CompatibilityPolicy : validates before planning
   ProjectGenerationCoordinator ..> ProjectGenerationResult : reports outcome
   ProjectGenerationCoordinator ..> ProjectGenerationFailed : reports operational failures
@@ -307,26 +330,32 @@ package "scaffolding" as Project {
   BuildProjectLayout ..> ProjectGenerationPlan : describes file set
   ArduinoSketchLayout ..|> BuildProjectLayout
   PlatformIOProjectLayout ..|> BuildProjectLayout
-  CMakeProjectLayout ..|> BuildProjectLayout
   ProjectFileSpecification ..> ProjectArtifactKind
   ArduinoSketchLayout ..> ProjectFileSpecification : describes sketch artifacts
   PlatformIOProjectLayout ..> ProjectFileSpecification : describes manifest and source
   CMakeProjectLayout ..> ProjectFileSpecification : candidate manifest
   CompatibilityPolicy ..> ProjectSpecification : evaluates full request
-  CompatibilityPolicy ..> CompatibilityEvidence : validates selected release against versioned evidence
+  CompatibilityPolicy ..> CompatibilityEvidence : validates selected IDE/build integration combination against versioned evidence
+  CompatibilityPolicy ..> IDEKind : validates optional IDE selection
   CompatibilityPolicy ..> ComponentSummary
   CompatibilityPolicy ..> BoardProfile
   CompatibilityPolicy ..> CompatibilityEvidence : checks release and recorded support source
   CompatibilityPolicy ..> ComponentConfiguration : validates required values and resource constraints
+  CompatibilityPolicy ..> ComponentSummary : checks declared dependencies against selected components
   CompatibilityPolicy ..> CompatibilityResult : returns accepted selection or violations
   CompatibilityPolicy ..> CompatibilityViolation
   CompatibilityPolicy ..> CompatibilityRule : runs applicable rules and aggregates violations
-  CompatibilityPolicy ..> ResolvedSimulationScenario : resolves from board and components
+  CompatibilityPolicy ..> SimulationScenarioMapping : matches selected board, release, and component set
+  CompatibilityPolicy ..> ResolvedSimulationScenario : resolves only a verified mapping
+  BoardProfile *-- "0..*" SimulationScenarioMapping
+  SimulationScenarioMapping ..> ComponentId : exact selected component set
+  ResolvedSimulationScenario ..> SimulationScenarioMapping : resolved from
   BoardTarget ..> BoardProfile : resolves canonical board id
   ProjectLayoutPlanner ..> ProjectGenerationPlan : selects required files
   ProjectLayoutPlanner ..> ResolvedSimulationScenario : adds Wokwi artifacts only when verified
   ProjectGenerationPlan ..> BuildOutputLayout : includes expected outputs for integration
-  BoardProfileReader ..> BoardProfile : returns verified target mapping
+  CompatibilityEvidenceReader ..> CompatibilityEvidence : returns evidence for exact edition, release, board, integration, and optional IDE
+  BoardProfileReader ..> BoardProfile : returns matching board and release mapping
   TemplateRenderer ..> ProjectFileSpecification : renders with project data
   TemplateRenderer ..> ProjectRenderContext : renders from validated selection and build outputs
   TemplateRenderer ..> RenderedProjectFile : returns
@@ -339,8 +368,9 @@ package "scaffolding" as Project {
   ProjectWriter ..> ProjectWriteResult : returns success or diagnostic and rollback state
   ComponentSummary ..> ConfigurationField
   ComponentSummary ..> ResourceRequirement
+  ComponentSummary ..> ComponentId : declares required dependencies
   BuildIntegration ..> BuildOutputLayout : defines output convention
-  ComponentCatalogReader ..> ComponentSummary : returns verified summaries
+  ComponentCatalogReader ..> ComponentSummary : returns verified summaries matching IDs and release, including dependencies
 }
 
 package "catalog" as Catalog {
@@ -353,6 +383,7 @@ package "catalog" as Catalog {
     supported_editions: frozenset[FrameworkEdition]
     supported_build_integrations: frozenset[BuildIntegration]
     supported_board_ids: frozenset[BoardId]
+    dependencies: frozenset[ComponentId]
     configuration_schema: Mapping[str, ConfigurationField]
     resource_requirements: tuple[ResourceRequirement, ...]
   }
@@ -382,6 +413,7 @@ package "catalog" as Catalog {
 
   ComponentCatalog *-- "0..*" ComponentDefinition
   ComponentDefinition ..> ComponentKind
+  ComponentDefinition ..> ComponentId : declares required dependencies
   ComponentDefinition ..> ConfigurationField
   ComponentDefinition ..> ResourceRequirement
   CatalogResult *-- "0..*" ComponentDefinition
@@ -401,8 +433,17 @@ package "diagnostics" {
   }
   class ProjectManifest <<frozen dataclass>> {
     framework_release: FrameworkRelease | None
+    ecosystem_train: EcosystemTrainVersion | None
     build_integration: BuildIntegration | None
     board_id: BoardId | None
+  }
+  class DoctorCheckPlan <<frozen dataclass>> {
+    required_checks: tuple[str, ...]
+    optional_checks: tuple[str, ...]
+    irrelevant_checks: tuple[str, ...]
+  }
+  class DoctorCheckSelector <<domain service>> {
+    select(manifest: ProjectManifest | None) -> DoctorCheckPlan
   }
   class RunDoctor <<application command handler>> {
     handle(command: DoctorCommand) -> DoctorResult
@@ -426,14 +467,19 @@ package "diagnostics" {
     read(project_root: Path) -> ProjectManifest | None
   }
   interface TrainCompatibilitySource <<Protocol>> {
-    check(framework_release: FrameworkRelease) -> EnvironmentDiagnostic
+    check(train_version: EcosystemTrainVersion) -> EnvironmentDiagnostic
   }
 
+  RunDoctor ..> DoctorCheckSelector : selects checks for declared target
+  DoctorCheckSelector ..> ProjectManifest : classifies checks by integration and board
+  DoctorCheckSelector ..> DoctorCheckPlan
   RunDoctor ..> EnvironmentProbe
   RunDoctor ..> ProjectManifestReader
   RunDoctor ..> TrainCompatibilitySource
   RunDoctor ..> EnvironmentDiagnostic : reports
   RunDoctor ..> ProjectManifest : reads declared target
+  RunDoctor ..> EcosystemTrainVersion : checks declared train separately from framework release
+  ProjectManifest ..> EcosystemTrainVersion : optional declared train version
   DoctorResult *-- "0..*" EnvironmentDiagnostic
   EnvironmentDiagnostic ..> DiagnosticStatus
   RunDoctor ..> DoctorCommand
@@ -545,7 +591,7 @@ TyperCommandAdapter ..> CommandLineRequest : parses raw values
 TyperCommandAdapter ..> ProjectRequestMapper
 ProjectRequestMapper ..> CommandLineRequest
 ProjectRequestMapper ..> InitializeProjectCommand : maps to typed command
-TyperCommandAdapter ..> CommandHandler : sends typed command
+TyperCommandAdapter ..> CommandHandler : dispatches to handler for command type
 InitializeProjectHandler ..|> CommandHandler
 ListCatalog ..|> CommandHandler
 RunDoctor ..|> CommandHandler
@@ -553,10 +599,11 @@ SyncAgentGuidance ..|> CommandHandler
 ShowDocumentation ..|> CommandHandler
 TyperCommandAdapter ..> ProjectGenerationResult : maps failure variants to non-zero exit status
 TyperCommandAdapter ..> CliCommandResult : maps typed results to output and exit status
-TyperCommandAdapter ..> ListCatalog
-TyperCommandAdapter ..> RunDoctor
-TyperCommandAdapter ..> SyncAgentGuidance
-TyperCommandAdapter ..> ShowDocumentation
+TyperCommandAdapter ..> InitializeProjectHandler : dispatches InitializeProjectCommand
+TyperCommandAdapter ..> ListCatalog : dispatches CatalogListCommand
+TyperCommandAdapter ..> RunDoctor : dispatches DoctorCommand
+TyperCommandAdapter ..> SyncAgentGuidance : dispatches SyncAgentGuidanceCommand
+TyperCommandAdapter ..> ShowDocumentation : dispatches ShowDocumentationCommand
 TyperCommandAdapter ..> JsonResultSerializer : serializes only when --json is requested
 JsonResultSerializer ..> CliCommandResult
 JsonResultSerializer ..> CliJsonEnvelope
@@ -589,27 +636,42 @@ note bottom
   DeviceSpecification keeps the framework's Device, Sensor, and Actuator vocabulary
   explicit; connectivity remains a separate integration selection.
   Build integration, board target, IDE, and simulator are independent selections.
+  An optional IDE is an additional compatibility dimension: evidence covers the selected
+  IDE (or no IDE) with the build integration, but an IDE cannot make an unsupported
+  edition/build/board selection valid. IDE selection never changes the build layout.
   An Arduino sketch is a folder layout with a matching primary .ino file; PlatformIO
   uses a project manifest and separate C++ entry point; these are different source
-  layouts. A native CMake manifest is a future candidate, not a Phase 1 integration.
+  layouts. CMakeProjectLayout and CMAKE_LISTS are future candidates only, not active
+  Phase 1 layout strategies; native CMake requests are rejected before planning.
   CLion can open a PlatformIO project without separate IDE metadata; CMakeLists.txt
   defines a build integration, while CMakeFiles/ is generated build state, not input.
   Wokwi run configuration references expected build outputs; its circuit diagram is
   a separate artifact. WOKWI_TOML rendering consumes BuildOutputLayout, while
   WOKWI_DIAGRAM_JSON rendering consumes the validated board, device/component, and
   verified scenario data; both artifacts are emitted only for a verified scenario.
-  The selected simulator does not define a scenario; compatibility metadata resolves
-  a verified scenario from the board and component selections.
-  The declared FrameworkRelease, board profile, component summaries, and versioned
-  CompatibilityEvidence must agree before the selection is accepted. Component
-  configuration values are checked against catalog schemas and resource requirements
-  before they reach planning or rendering.
+  The selected simulator does not define a scenario; release-specific mappings on
+  BoardProfile resolve an exact board and selected-component set to a verified scenario.
+  Each mapping records its source, version, and reference; no match rejects a requested
+  Wokwi overlay. CompatibilityEvidenceReader supplies versioned evidence for the declared
+  edition, release, exact board, build integration, and optional IDE selection; the evidence
+  reference identifies a bundle covering that combination. Absent evidence rejects the
+  selection, and its storage/source implementation remains intentionally unspecified.
+  The declared FrameworkEdition and FrameworkRelease, board profile, component summaries,
+  and versioned CompatibilityEvidence must agree before the selection is accepted. A
+  missing BoardProfile is a compatibility rejection with BOARD_PROFILE_NOT_FOUND, not an
+  operational failure. Component configuration values are checked against catalog schemas,
+  declared dependencies, and resource requirements before they reach planning or rendering.
+  A dependency must be present in the selected component summaries for the same framework
+  release.
   CompatibilityResult is either CompatibilityAccepted with a validated selection or
   CompatibilityRejected with one or more violations. Generation results are distinct
   success, compatibility rejection, destination-conflict rejection, or operational
   failure variants; rejection variants require at least one violation/conflict. The
   coordinator validates, plans, renders, checks all conflicts, then writes; rejected
-  requests produce no output. The writer preserves user-owned files, stages the batch,
+  requests produce no output. A non-empty conflict-check result becomes
+  DestinationConflictRejected; filesystem inspection errors raise OSError and are
+  mapped to ProjectGenerationFailed at CONFLICT_CHECK. The writer preserves user-owned
+  files, stages the batch,
   and returns a typed success or failure including rollback completion and affected
   paths. A failed rollback can leave partial output; the failure result makes that
   state explicit rather than promising rollback always succeeds. The CLI maps failed
@@ -633,12 +695,19 @@ note bottom
   outputs; they do not compile firmware.
   CommandHandler[CommandT, ResultT] and EventHandler[EventT] are generic technical
   Protocol contracts outside the bounded contexts; concrete command handlers are
-  shown for the modeled CLI commands, while no event workflow is implied. Doctor
-  checks preserve UNAVAILABLE as a distinct status; guidance outcomes include source,
-  version, applied paths, and conflicts; documentation always returns its URL and
-  reports whether the browser opened. JSON output uses a versioned envelope with a
-  stable typed result shape. A separate event dispatcher or publisher remains
-  optional technical plumbing if routing becomes useful.
+  shown for the modeled CLI commands, while no event workflow is implied. The
+  DoctorCheckSelector classifies target-aware tool checks as required, optional, or
+  irrelevant from the manifest's integration and board; missing or unsupported targets
+  are reported rather than used to guess a toolchain. Checks preserve UNAVAILABLE as a
+  distinct status. RunDoctor checks the declared EcosystemTrainVersion through
+  TrainCompatibilitySource separately from manifest validity and FrameworkRelease
+  compatibility; an unavailable authoritative train source produces an UNAVAILABLE
+  diagnostic. GuidanceSyncResult requires
+  non-empty source and version when status is APPLIED, while non-applied outcomes may
+  omit provenance. Guidance outcomes include applied paths and conflicts; documentation
+  always returns its URL and reports whether the browser opened. JSON output uses a
+  versioned envelope with a stable typed result shape. A separate event dispatcher or
+  publisher remains optional technical plumbing if routing becomes useful.
   Data-only values and messages are candidates for frozen dataclasses; immutable
   tuples preserve selected sensor/actuator order, while Mapping describes read-only
   access. Use StrEnum for closed string-valued choices. TypedDict may describe a
