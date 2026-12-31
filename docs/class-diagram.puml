@@ -403,6 +403,7 @@ package "scaffolding" as Project {
   CompatibilityPolicy ..> ProjectSpecification : evaluates full request
   CompatibilityPolicy ..> CompatibilityEvidence : validates selected IDE/build integration combination against versioned evidence
   CompatibilityPolicy ..> IDEKind : validates optional IDE selection
+  CompatibilityPolicy ..> BuildIntegration : rejects inactive strategies with UNSUPPORTED_SELECTION
   CompatibilityPolicy ..> ComponentSummary
   CompatibilityPolicy ..> BoardProfile : requires selected integration target ID and Wokwi board ID when applicable
   CompatibilityPolicy ..> CompatibilityEvidence : checks release and recorded support source
@@ -944,12 +945,16 @@ note bottom
   An Arduino sketch is a folder layout with a matching primary .ino file; PlatformIO
   uses a project manifest and separate C++ entry point; these are different source
   layouts. CMakeProjectLayout and CMAKE_LISTS are future candidates only, not active
-  Phase 1 layout strategies; generic native CMake requests are rejected before planning.
-  ESPIDFProjectLayout is a separate future candidate for the upstream native ESP-IDF
-  component work; that work is in development and does not establish released framework
-  support or a validated miot integration. ESP-IDF's CMake-based workflow is not generic
-  CMake. CLion can open a PlatformIO project without separate IDE metadata; CMakeLists.txt
-  defines build configuration, while CMakeFiles/ is generated build state, not input.
+  Phase 1 layout strategies; generic native CMake requests are rejected with
+  UNSUPPORTED_SELECTION before planning. ESPIDFProjectLayout is a separate future
+  candidate for upstream native ESP-IDF component work. That work remains in development
+  and establishes neither released framework support nor a validated miot integration.
+  Until that layout is activated,
+  CompatibilityPolicy rejects ESP_IDF with UNSUPPORTED_SELECTION before planning,
+  even if compatibility evidence is present. ESP-IDF's CMake-based workflow is not
+  generic CMake. CLion can open a PlatformIO project without separate IDE metadata;
+  CMakeLists.txt defines build configuration, while CMakeFiles/ is generated build
+  state, not input.
   Wokwi run configuration references expected build outputs; its circuit diagram is
   a separate artifact. WOKWI_TOML rendering consumes BuildOutputLayout, while
   WOKWI_DIAGRAM_JSON rendering consumes the validated board, device/component, and
