@@ -12,3 +12,16 @@ dependencies = [
     "jinja2>=3.1,<4.0",
     "typer>=0.29.4,<1.0",
 ]
+
+[project.optional-dependencies]
+test = ["pytest>=8.3,<10.0"]
+
+[project.scripts]
+miot = "modest_iot_cli.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
