@@ -9,5 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Initial project documentation for the CLI’s purpose, roadmap status, contribution process, accessibility expectations, user stories, and architectural direction.
+- Contributor guidance for Conventional Commits, Semantic Versioning, and Git Flow Helper branch practices.
+- Planned CLI, project-configuration, compatibility, and acceptance-test specifications; no CLI behavior is implemented or claimed.
 
 There are no released CLI versions to list yet. Future entries should describe shipped behavior and link to release tags; planned work belongs in roadmap documentation rather than being presented as delivered.
