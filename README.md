@@ -36,7 +36,7 @@ The commands and parameters below summarize the planned interface. They are road
 | `miot doctor` | Optional `--project-root` and `--json` | Check relevant installed toolchains, project manifest validity, and declared compatibility with Ecosystem Train `2027.1`; report facts without installing tools or claiming to build or test hardware. |
 | `miot docs` | `--json` to print the documentation URL without opening a browser | Open the canonical Modest IoT documentation in interactive use, with a useful fallback when a browser is unavailable. |
 
-The compatibility matrix is the reference for proposed edition/build integration/board combinations. IDE and simulator choices are separate concerns, and component selections must also pass versioned metadata validation. The CLI contract defines the planned syntax and JSON schema; implementation and support verification remain pending.
+The compatibility matrix is the reference for proposed edition/build integration/board combinations. IDE and simulator choices are separate concerns, and component selections must also pass versioned metadata validation. The Nano Framework roadmap describes native ESP-IDF component support as in development; the corresponding `miot` integration is a future candidate, not released or verified support. The CLI contract defines the planned syntax and JSON schema; implementation and support verification remain pending.
 
 ## Intended technical direction
 

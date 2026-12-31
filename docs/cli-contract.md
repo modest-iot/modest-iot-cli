@@ -36,7 +36,7 @@ miot init NAME
 |---|---|---|
 | `NAME` | Required; non-empty single path segment | Creates the project at `<working-directory>/<NAME>`. Separators, `.` and `..` are rejected. |
 | `--edition` | Required: `arduino` or `esp-idf` | Selects the framework edition. A recognized edition is not evidence that a combination is supported. |
-| `--build-integration` | Required: `arduino-cli`, `platformio`, or `cmake` | Selects the build workflow. The matrix currently rejects `cmake` and treats the Arduino CLI and PlatformIO rows as unverified candidates. |
+| `--build-integration` | Required: `arduino-cli`, `platformio`, `esp-idf`, or `cmake` | Selects the build workflow. The matrix currently treats Arduino CLI and PlatformIO as unverified candidates, marks native ESP-IDF as upstream in development and not yet `miot`-supported, and rejects generic `cmake` in Phase 1. `esp-idf` means the ESP-IDF-managed project/build workflow (including its CMake use); it is not an alias for arbitrary CMake. |
 | `--board` | Required: `BOARD_ID` | Selects the canonical board identifier; it is not an integration-specific target ID. |
 | `--sensor` | Repeatable; defaults to none | Adds one sensor component. The supplied order is preserved. |
 | `--actuator` | Repeatable; defaults to none | Adds one actuator component. The supplied order is preserved. |
@@ -154,7 +154,7 @@ All field names below are exact JSON names. Enum-like values are lowercase `snak
 
 `kind` is `sensor`, `actuator`, or `connectivity`. `value_type` is `string`, `integer`, `number`, or `boolean`; `default_value: null` means that no default is declared, and `null` is not a valid configured scalar in schema version 1. A resource `value` is either `{ "kind": "fixed", "value": "..." }` or `{ "kind": "configuration", "key": "..." }`. Evidence references are metadata provenance, not claims that a project was built or hardware-qualified.
 
-In catalog arrays, edition values are `arduino` or `esp_idf`; build-integration values are `arduino_cli`, `platformio`, or `cmake`. These are serialized metadata identifiers, not support claims.
+In catalog arrays, edition values are `arduino` or `esp_idf`; build-integration values are `arduino_cli`, `platformio`, `esp_idf`, or `cmake`. These are serialized metadata identifiers, not support claims. The upstream framework roadmap's native ESP-IDF component work does not by itself establish `miot` support or a released framework version for that integration.
 
 `Diagnostic` has this shape:
 
