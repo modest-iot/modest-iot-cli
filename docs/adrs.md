@@ -8,10 +8,10 @@ This document records the intended architectural direction for Modest IoT CLI (`
 |---|---|---|
 | ADR-001 | Keep the CLI focused on Modest IoT scaffolding and verification | Accepted direction; implementation pending |
 | ADR-002 | Use Python, Typer, and Jinja2 as the planned technology stack | Accepted direction; implementation pending |
-| ADR-003 | Drive generation from component metadata and templates | Accepted direction; implementation pending |
+| ADR-003 | Generate projects from verified metadata and target conventions | Accepted direction; implementation pending |
 | ADR-004 | Treat machine-readable output and agent synchronization as explicit contracts | Accepted direction; implementation pending |
-| ADR-005 | Use Domain-Driven Design to shape the domain model and boundaries | Accepted direction; implementation pending |
-| ADR-006 | Gate project support on a versioned compatibility matrix | Accepted direction; implementation pending |
+| ADR-005 | Apply domain modeling selectively to core project rules | Accepted direction; implementation pending |
+| ADR-006 | Make project support claims evidence-based | Accepted direction; implementation pending |
 
 ## ADR-001: Keep the CLI focused on Modest IoT scaffolding and verification
 
@@ -51,27 +51,25 @@ The planned stack targets Python 3.12 or newer, with Typer for the command-line 
 - Templates and metadata should be reviewed as product inputs, with validation for malformed or incompatible values.
 - This decision does not mean the repository currently has a working Typer application.
 
-## ADR-003: Drive generation from component metadata and templates
+## ADR-003: Generate projects from verified metadata and target conventions
 
 - **Date:** 2026-12-30
 - **Status:** Accepted product direction; implementation pending
 
 ### Context
 
-Generated projects need to reflect selected sensors, actuators, connectivity, framework edition, build integration, and hardware board. IDE and simulator preferences add optional concerns without replacing the build integration. Duplicating these rules across command handlers would make changes difficult to review and keep consistent.
+`miot init` must turn a developer's selections into a useful starting project without inventing framework APIs or confusing an editor or simulator with the build workflow. Different build integrations have different project conventions, and support for a framework/component combination must be grounded in evidence.
 
 ### Decision
 
-Use explicit component metadata together with templates as the planned basis for generating project files. A generation plan selects file specifications from the typed project selection; rendering turns those specifications into file content, and the filesystem writer handles only rendered files. The selected build integration determines the source layout and build manifest. An Arduino sketch is a folder with a matching primary `.ino`; Arduino CLI also supports an optional `sketch.yaml` project file with build profiles. A PlatformIO project uses `platformio.ini` and a separate C++ entry point. Build settings belong in the integration's manifest unless that integration requires a separate profile file; generation must not duplicate them. Resolve a stable `BoardTarget` through versioned `BoardProfile` metadata that maps it to integration-specific target IDs and an optional Wokwi board ID, rather than embedding tool-specific IDs in command parsing or templates. CLion's PlatformIO integration can consume a PlatformIO project without requiring `miot` to generate IDE-owned state. A native CMake project is a separate build integration, with `CMakeLists.txt` as its manifest; it is a future candidate, not a Phase 1 target. `CMakeFiles/` is generated build state, not scaffold input. A Wokwi overlay consists of separate run configuration and circuit diagram files; the run configuration references expected build outputs, while the diagram describes the simulated board and circuit. These overlays do not compile firmware or redefine its build integration. The CLI should consume the framework’s public interfaces and metadata; it should not modify the Nano Framework itself as a side effect of project generation.
+Use reviewed component metadata and templates as the planned basis for generating projects. Validate the complete request against the support evidence before writing files, and generate only files required by the selected, supported workflow. Generated source and configuration follow that workflow's documented conventions; optional IDE or simulator choices do not redefine the build integration. The exact file set, metadata schema, and rendering mechanics remain implementation decisions and should be validated with generated-project checks. The CLI consumes the framework's public interfaces; project generation does not modify the Nano Framework.
 
 ### Consequences
 
-- The metadata schema, template boundaries, validation rules, and compatibility model must be defined before the generator is considered stable.
-- Generated names, source layouts, manifests, and simulator paths should be traceable to declared metadata rather than hidden assumptions.
-- Wokwi run configuration and circuit diagram files are emitted only for an explicitly selected, verified board/component scenario; paths must match the selected integration's documented build outputs.
-- Generate Arduino CLI `sketch.yaml` profiles only when the supported CLI version and project requirements call for them; otherwise use the selected workflow's manifest or documented build invocation without emitting duplicate configuration.
-- Avoid generating IDE-specific or machine-local project state by default. If native CMake is later supported, its build files belong to that build integration, not to CLion metadata.
-- Catalog support must not be claimed until component names, APIs, and platform compatibility have been checked against the relevant framework release.
+- The catalog and generation rules need enough documented evidence to explain why a selection and generated file are supported; a general-purpose metadata engine is not required in advance.
+- Generated source and configuration must be checked against the selected framework release and build workflow before that combination is called supported.
+- Optional IDE and simulator files are generated only when requested and when their relevant workflow and scenario are verified; machine-local IDE state is not generated by default.
+- Do not duplicate settings across generated files or claim component/API support that has not been checked against the relevant framework release.
 
 ## ADR-004: Treat machine-readable output and agent synchronization as explicit contracts
 
@@ -90,48 +88,49 @@ Provide a documented machine-readable `--json` output contract and an optional `
 
 - Machine-readable output should be versioned or changed compatibly and tested independently of terminal presentation.
 - `agent sync` must document what it reads and writes and must avoid silently overwriting user-authored content.
+- Synchronization remains optional and does not imply a required AI service or network connection; any such requirement must be explicit.
 - Neither capability is available in the current repository; examples in the ecosystem vision are not executable commands here.
 
-## ADR-005: Use Domain-Driven Design to shape the domain model and boundaries
+## ADR-005: Apply domain modeling selectively to core project rules
 
 - **Date:** 2026-12-30
 - **Status:** Accepted design direction; implementation pending
 
 ### Context
 
-The planned CLI spans project scaffolding, component metadata, environment diagnostics, AI guidance synchronization, and documentation navigation. Treating every command as an independent handler risks duplicating domain rules and blurring the boundary between verified Modest IoT knowledge and filesystem, process, or terminal behavior. The Nano Framework's central vocabulary is device-oriented: `Device` coordinates sensors and commands, `Sensor` represents an input, and `Actuator` responds to commands. The user stories define product outcomes, while the class diagram is intended to make a reviewable starting model visible.
+`miot` is a focused developer CLI whose main product rules concern supported project selections, Modest IoT device components, and the project files needed to get started. It also has utility capabilities such as diagnostics, documentation navigation, distribution, and optional AI-guidance synchronization; these do not automatically require separate domain models. The Nano Framework's vocabulary is device-oriented: `Device` coordinates sensors and commands, `Sensor` represents an input, and `Actuator` responds to commands.
 
 ### Decision
 
-Use Domain-Driven Design (DDD) as the strategic and tactical approach for design. Strategically, name bounded contexts around distinct responsibilities and keep their language and contracts explicit. Project Design and Scaffolding and Component Catalog are the primary product contexts; Environment Diagnostics, AI Guidance Synchronization, and Documentation Navigation are supporting contexts. Within the product model, keep `Device` central and represent its `Sensor` inputs and `Actuator` outputs as distinct roles; model connectivity as a separate integration selection. These are logical boundaries within a planned single CLI, not a decision to create separate deployable services.
+Use DDD as a lightweight design aid for the core vocabulary and rules, especially project compatibility and the component catalog. Preserve the framework's `Device`, `Sensor`, and `Actuator` distinctions, and keep connectivity as a separate integration concern. Treat a bounded context as a boundary around a distinct model and language, not as a synonym for a CLI command, feature, or Python package; establish or split contexts only when implementation reveals meaningful differences in rules or vocabulary. The product remains one CLI application unless evidence creates a separate deployment need.
 
-Tactically, model only domain concepts and invariants justified by the stories. Use aggregates to protect consistency boundaries, value objects for validated selections and identifiers, repositories where aggregate persistence is needed, and domain services for policies that do not belong to one entity. Application services coordinate use cases; interfaces for external dependencies are implementation-level boundary choices, not DDD patterns. DDD does not prescribe ports-and-adapters or Clean Architecture, so this decision does not treat “ports” as DDD terminology. Model the CLI contract separately from the domain: command and parameter specifications describe positional arguments and options, while a parsed command request captures supplied values for mapping into typed domain selections. The proposed `--build-integration` and `--board` values map to build and hardware selections; optional `--ide` and `--simulator` values remain separate. The compatibility policy—not the parser—determines whether the complete selection is supported. Keep terminal, process, template-rendering, and filesystem concerns outside the domain model; do not make it depend on Typer, Jinja2, or a particular storage format. Where bounded contexts use a concept with the same meaning and invariants, a narrowly scoped Shared Kernel may hold that agreed subset of the model. The participating contexts coordinate changes to it; a Shared Kernel is not an additional catch-all bounded context. If meanings or rules differ, keep context-specific models and translate through explicit boundary contracts. The initial proposed model is recorded in [the conceptual class diagram](class-diagram.puml).
+Keep terminal parsing, process inspection, template rendering, and filesystem access as implementation concerns rather than domain rules. The parser describes supplied values; project policy decides whether the complete selection is supported. Choose the simplest Python structures that express the actual invariants. Aggregates, repositories, domain services, shared models, dispatchers, and event mechanisms are options only when a concrete consistency, persistence, or coordination need justifies them. DDD does not prescribe ports-and-adapters or Clean Architecture. The class diagram is a provisional communication aid, not a required class design or a second product specification.
 
 ### Consequences
 
-- User stories and their acceptance criteria remain the source of product behavior; the diagram is a changeable design hypothesis, not a second specification.
-- Context names and contracts should be reviewed as the verified catalog, supported platforms, and implementation become concrete. Share only explicitly agreed concepts through a narrowly scoped Shared Kernel with coordinated changes; otherwise keep internal domain objects separate and translate through explicit boundary contracts.
-- Do not add DDD patterns ceremonially. Prefer the simplest design that preserves explicit business rules, testability, and context boundaries.
-- The diagram and this decision do not claim that any class, aggregate, command, or bounded context has been implemented or validated.
+- User stories and acceptance criteria remain the source of product behavior; the diagram is a changeable hypothesis, not a second specification.
+- Revisit context boundaries and terminology when concrete rules and change needs are known; do not create a Shared Kernel unless multiple proven contexts share the same meaning and invariants.
+- Prefer a small, testable implementation over DDD patterns that add indirection without protecting a real rule.
+- This decision does not claim that any class or bounded context has been implemented or validated.
 
-## ADR-006: Gate project support on a versioned compatibility matrix
+## ADR-006: Make project support claims evidence-based
 
 - **Date:** 2026-12-30
 - **Status:** Accepted product direction; implementation pending
 
 ### Context
 
-The proposed `miot init` values mix framework editions, build integrations, board targets, IDEs, and simulators. Treating them as one interchangeable platform choice would imply combinations that the framework release evidence does not establish. Component and resource constraints also vary independently of the edition/build integration/board selection.
+The framework's published availability does not by itself prove that a `miot`-generated project works for a particular release, board, build workflow, or component combination. IDE and simulator choices are related to, but distinct from, the build workflow. Unsupported claims would mislead developers trying to start and build a device project.
 
 ### Decision
 
-Use the [Supported Combination Matrix](compatibility-matrix.md) as the authoritative proposed Phase 1 compatibility baseline. Reference framework support by explicit release; distinguish build integrations and board targets from IDEs and simulator overlays; and accept a project request only when its full selection is present in versioned, verified compatibility metadata. For the `v2.1.0` baseline, Arduino CLI and PlatformIO are candidate integrations pending `miot` validation, selected Wokwi scenarios are conditional overlays, native CMake is not a Phase 1 integration, and native ESP-IDF remains unsupported. Arduino IDE and CLion are IDE choices rather than build integrations.
+Use the [Supported Combination Matrix](compatibility-matrix.md) to record the proposed baseline and the evidence for each support claim. Keep framework edition, build workflow, and hardware board distinct from optional IDE and simulator choices. Accept a project request only when its full relevant selection has been verified for the declared framework release; reject unsupported or unverified combinations rather than silently generating a misleading project. The matrix's current candidates and exclusions are proposals, not permanent implementation constraints.
 
 ### Consequences
 
-- Framework-level distribution evidence is necessary but not sufficient to claim `miot` support; generated output must be validated for the exact release and integration.
-- Unknown, unsupported, or unverified edition, integration, board, component, IDE, simulator, or resource combinations must be rejected before project files are written.
-- A matrix change must cite its framework release and verification evidence. Simulation, compilation, physical-device behavior, and electrical safety remain separate claims.
+- Framework-level availability is evidence for investigation, not proof of a supported generated project; validate the generated output for the release and workflow before making that claim.
+- Validate all request dimensions that affect generated output before writing files; do not imply that a valid build workflow makes every board, component, or optional overlay compatible.
+- Keep the support matrix current with release references and verification evidence. Metadata checks, compilation, simulation, physical-device behavior, and electrical safety are separate claims.
 - The decision does not claim that the CLI, catalog metadata, or any generated project has been implemented or validated.
 
 ## References
