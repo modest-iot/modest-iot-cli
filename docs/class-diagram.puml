@@ -3,47 +3,51 @@ title Modest IoT CLI — conceptual class diagram
 left to right direction
 skinparam packageStyle rectangle
 
-package "Shared Kernel (candidate)" as Shared {
-  class ComponentId <<value object>>
-  class BoardId <<value object>>
-  class BoardTarget <<value object>> {
+package "shared" as Shared {
+  class ComponentId <<frozen dataclass>> {
+    value: str
+  }
+  class BoardId <<frozen dataclass>> {
+    value: str
+  }
+  class BoardTarget <<frozen dataclass>> {
     id: BoardId
   }
-  enum FrameworkEdition {
+  enum FrameworkEdition <<StrEnum>> {
     ARDUINO
     ESP_IDF
   }
-  enum BuildIntegration {
+  enum BuildIntegration <<StrEnum>> {
     ARDUINO_CLI
     PLATFORMIO
     CMAKE
   }
-  enum IDEKind {
+  enum IDEKind <<StrEnum>> {
     ARDUINO_IDE
     CLION
   }
-  enum SimulatorKind {
+  enum SimulatorKind <<StrEnum>> {
     WOKWI
   }
 }
 
-package "Command-line Input Contract" as CommandLine {
-  class CommandSpecification <<input contract>> {
+package "input" as CommandLine {
+  class CommandSpecification <<input contract, frozen dataclass>> {
     name: str
   }
-  class ParameterSpecification <<input contract>> {
+  class ParameterSpecification <<input contract, frozen dataclass>> {
     name: str
     kind: ParameterKind
-    value_type: type
+    value_type: type[object]
     required: bool
   }
-  enum ParameterKind {
+  enum ParameterKind <<StrEnum>> {
     POSITIONAL
     OPTION
   }
-  class CommandLineRequest <<input contract>> {
+  class CommandLineRequest <<input contract, frozen dataclass>> {
     command_name: str
-    values: dict[str, str | list[str]]
+    values: Mapping[str, str | tuple[str, ...]]
   }
 
   CommandSpecification *-- "1..*" ParameterSpecification
@@ -54,8 +58,15 @@ package "Command-line Input Contract" as CommandLine {
   ParameterSpecification ..> SimulatorKind : value type for optional --simulator
 }
 
-package "Project Design and Scaffolding" as Project {
-  class ProjectSpecification <<aggregate root>> {
+interface "CommandHandler[CommandT, ResultT]" as CommandHandler <<Protocol>> {
+  handle(command: CommandT) -> ResultT
+}
+interface "EventHandler[EventT]" as EventHandler <<Protocol>> {
+  handle(event: EventT) -> None
+}
+
+package "scaffolding" as Project {
+  class ProjectSpecification <<aggregate root, frozen dataclass>> {
     project_name: ProjectName
     edition: FrameworkEdition
     build_integration: BuildIntegration
@@ -65,29 +76,35 @@ package "Project Design and Scaffolding" as Project {
     ide: IDEKind | None
     simulation: SimulationSelection | None
   }
-  class ProjectName <<value object>>
-  class SimulationSelection <<value object>> {
+  class ProjectName <<frozen dataclass>> {
+    value: str
+  }
+  class SimulationSelection <<frozen dataclass>> {
     simulator: SimulatorKind
     scenario_id: str
   }
-  class DeviceSpecification <<value object>> {
-    sensor_ids: set[ComponentId]
-    actuator_ids: set[ComponentId]
+  class DeviceSpecification <<frozen dataclass>> {
+    sensor_ids: tuple[ComponentId, ...]
+    actuator_ids: tuple[ComponentId, ...]
   }
-  class ComponentSummary <<boundary contract>>
-  class BoardProfile <<boundary contract>> {
+  class ComponentSummary <<boundary contract, frozen dataclass>>
+  class BoardProfile <<boundary contract, frozen dataclass>> {
     id: BoardId
-    build_target_ids: dict[BuildIntegration, str]
+    build_target_ids: Mapping[BuildIntegration, str]
     wokwi_board_id: str | None
   }
   class CompatibilityPolicy <<domain service>>
-  class ProjectGenerationPlan <<value object>>
+  class ProjectGenerationPlan <<frozen dataclass>> {
+    files: tuple["ProjectFileSpecification", ...]
+  }
   class ProjectLayoutPlanner <<domain service>>
-  abstract class BuildProjectLayout <<layout profile>>
+  interface BuildProjectLayout <<Protocol>> {
+    plan(project: ProjectSpecification, board_profile: BoardProfile) -> ProjectGenerationPlan
+  }
   class ArduinoSketchLayout
   class PlatformIOProjectLayout
   class CMakeProjectLayout <<future candidate>>
-  abstract class ProjectFileSpecification <<artifact descriptor>> {
+  abstract class ProjectFileSpecification <<frozen dataclass, artifact descriptor>> {
     relative_path: str
     template_id: str
   }
@@ -101,22 +118,29 @@ package "Project Design and Scaffolding" as Project {
   class ArduinoSketchYamlSpecification <<optional artifact>>
   class WokwiTomlSpecification <<optional artifact>>
   class WokwiDiagramJsonSpecification <<optional artifact>>
-  class BuildOutputLayout <<value object>> {
+  class BuildOutputLayout <<frozen dataclass>> {
     firmware_path: str
     debug_symbols_path: str | None
   }
-  class RenderedProjectFile <<value object>> {
+  class RenderedProjectFile <<frozen dataclass>> {
     relative_path: str
     content: str
   }
-  class InitializeProjectCommand <<command>> {
+  class InitializeProjectCommand <<command, frozen dataclass>> {
     project: ProjectSpecification
   }
-  class InitializeProjectCommandHandler <<command handler>>
-  interface ComponentCatalogQuery <<boundary contract>>
-  interface BoardProfileQuery <<boundary contract>>
-  interface TemplateRenderer
-  interface ProjectWriter
+  class ProjectRequestMapper <<adapter>>
+  class ComponentCatalogAcl <<anti-corruption layer>>
+  interface ComponentCatalogQuery <<boundary contract, Protocol>>
+  interface BoardProfileQuery <<boundary contract, Protocol>>
+  interface TemplateRenderer <<Protocol>> {
+    render(specification: ProjectFileSpecification, context: Mapping[str, object]) -> RenderedProjectFile
+  }
+  interface ProjectWriter <<Protocol>> {
+    write(project_root: Path, files: Sequence[RenderedProjectFile]) -> None
+  }
+  class JinjaTemplateRenderer <<adapter>>
+  class FilesystemProjectWriter <<adapter>>
 
   ProjectSpecification *-- ProjectName
   ProjectSpecification *-- BoardTarget
@@ -128,9 +152,9 @@ package "Project Design and Scaffolding" as Project {
   BuildIntegration ..> BuildProjectLayout : selects project shape
   ProjectLayoutPlanner ..> BuildProjectLayout : chooses layout
   BuildProjectLayout ..> ProjectGenerationPlan : describes file set
-  BuildProjectLayout <|-- ArduinoSketchLayout
-  BuildProjectLayout <|-- PlatformIOProjectLayout
-  BuildProjectLayout <|-- CMakeProjectLayout
+  ArduinoSketchLayout ..|> BuildProjectLayout
+  PlatformIOProjectLayout ..|> BuildProjectLayout
+  CMakeProjectLayout ..|> BuildProjectLayout
   ProjectFileSpecification <|-- FirmwareSourceSpecification
   FirmwareSourceSpecification <|-- ArduinoPrimaryInoSpecification
   FirmwareSourceSpecification <|-- PlatformIOCppEntryPointSpecification
@@ -145,15 +169,6 @@ package "Project Design and Scaffolding" as Project {
   CompatibilityPolicy ..> ComponentSummary
   CompatibilityPolicy ..> BoardProfile
   BoardTarget ..> BoardProfile : resolves canonical board id
-  InitializeProjectCommandHandler ..> InitializeProjectCommand : handles
-  InitializeProjectCommandHandler ..> ProjectSpecification
-  InitializeProjectCommandHandler ..> CompatibilityPolicy
-  InitializeProjectCommandHandler ..> ComponentCatalogQuery
-  InitializeProjectCommandHandler ..> BoardProfileQuery
-  InitializeProjectCommandHandler ..> ProjectLayoutPlanner
-  InitializeProjectCommandHandler ..> TemplateRenderer
-  InitializeProjectCommandHandler ..> ProjectWriter
-  InitializeProjectCommandHandler ..> ProjectGenerationPlan
   ProjectLayoutPlanner ..> ProjectSpecification
   ProjectLayoutPlanner ..> ProjectGenerationPlan : selects required files
   ProjectLayoutPlanner ..> BoardProfile : resolves integration target ids
@@ -174,20 +189,20 @@ package "Project Design and Scaffolding" as Project {
   ComponentCatalogQuery ..> ComponentSummary : returns verified summaries
 }
 
-package "Component Catalog" as Catalog {
+package "catalog" as Catalog {
   class ComponentCatalog <<aggregate root>>
-  abstract class ComponentDefinition <<entity>> {
+  abstract class ComponentDefinition <<entity, frozen dataclass>> {
     id: ComponentId
     name: str
-    supported_editions: set[FrameworkEdition]
-    supported_build_integrations: set[BuildIntegration]
-    supported_board_ids: set[BoardId]
+    supported_editions: frozenset[FrameworkEdition]
+    supported_build_integrations: frozenset[BuildIntegration]
+    supported_board_ids: frozenset[BoardId]
   }
   class SensorDefinition
   class ActuatorDefinition
   class ConnectivityDefinition
   class ListCatalog <<application service>>
-  interface ComponentCatalogRepository <<repository>>
+  interface ComponentCatalogRepository <<repository, Protocol>>
   class JsonCatalogAdapter <<adapter>>
 
   ComponentCatalog *-- "0..*" ComponentDefinition
@@ -199,16 +214,18 @@ package "Component Catalog" as Catalog {
   JsonCatalogAdapter ..|> ComponentCatalogRepository
 }
 
-package "Environment Diagnostics" {
+package "diagnostics" {
   class RunDoctor <<application service>>
-  class EnvironmentDiagnostic <<value object>> {
+  class ProcessEnvironmentProbe <<adapter>>
+  class FilesystemManifestReader <<adapter>>
+  class EnvironmentDiagnostic <<frozen dataclass>> {
     check: str
     status: str
     message: str
   }
-  interface EnvironmentProbe
-  interface ProjectManifestReader
-  interface TrainCompatibilitySource
+  interface EnvironmentProbe <<Protocol>>
+  interface ProjectManifestReader <<Protocol>>
+  interface TrainCompatibilitySource <<Protocol>>
 
   RunDoctor ..> EnvironmentProbe
   RunDoctor ..> ProjectManifestReader
@@ -216,13 +233,15 @@ package "Environment Diagnostics" {
   RunDoctor ..> EnvironmentDiagnostic : reports
 }
 
-package "AI Guidance Synchronization" {
+package "guidance" {
   class SyncAgentGuidance <<application service>>
+  class VersionedGuidancePackSource <<adapter>>
+  class SafeGuidanceTargetWriter <<adapter>>
   class GuidancePack <<entity>>
   class SyncPlan <<value object>>
   class GuidanceSyncPolicy <<domain service>>
-  interface GuidancePackSource
-  interface GuidanceTargetWriter
+  interface GuidancePackSource <<Protocol>>
+  interface GuidanceTargetWriter <<Protocol>>
 
   SyncAgentGuidance ..> GuidancePackSource
   SyncAgentGuidance ..> GuidanceSyncPolicy
@@ -231,26 +250,18 @@ package "AI Guidance Synchronization" {
   GuidanceSyncPolicy ..> SyncPlan
 }
 
-package "Documentation Navigation" {
+package "documentation" {
   class ShowDocumentation <<application service>>
+  class SystemBrowserLauncher <<adapter>>
   class DocumentationUrl <<value object>>
-  interface BrowserLauncher
+  interface BrowserLauncher <<Protocol>>
 
   ShowDocumentation ..> DocumentationUrl
   ShowDocumentation ..> BrowserLauncher
 }
 
-package "Adapters" {
+package "cli" {
   class TyperCommandAdapter <<inbound adapter>>
-  class ProjectRequestMapper <<adapter>>
-  class ComponentCatalogAcl <<anti-corruption layer>>
-  class JinjaTemplateRenderer <<adapter>>
-  class FilesystemProjectWriter <<adapter>>
-  class ProcessEnvironmentProbe <<adapter>>
-  class FilesystemManifestReader <<adapter>>
-  class VersionedGuidancePackSource <<adapter>>
-  class SafeGuidanceTargetWriter <<adapter>>
-  class SystemBrowserLauncher <<adapter>>
 }
 
 TyperCommandAdapter ..> CommandSpecification : defines command syntax
@@ -258,7 +269,7 @@ TyperCommandAdapter ..> CommandLineRequest : parses raw values
 TyperCommandAdapter ..> ProjectRequestMapper
 ProjectRequestMapper ..> CommandLineRequest
 ProjectRequestMapper ..> InitializeProjectCommand : maps to typed command
-TyperCommandAdapter ..> InitializeProjectCommandHandler : sends command
+TyperCommandAdapter ..> CommandHandler : sends typed command
 TyperCommandAdapter ..> ListCatalog
 TyperCommandAdapter ..> RunDoctor
 TyperCommandAdapter ..> SyncAgentGuidance
@@ -298,10 +309,24 @@ note bottom
   an optional simulator board ID, keeping tool-specific naming out of CLI selections.
   The generation plan lists file specifications; rendering produces file content,
   and the writer handles only rendered files.
-  The CLI sends a typed project-generation command to its context-owned handler;
-  a dispatcher remains optional technical plumbing.
-  The Shared Kernel is a candidate subset jointly governed by participating contexts,
-  not an additional bounded context.
+  CommandHandler[CommandT, ResultT] and EventHandler[EventT] are generic technical
+  Protocol contracts outside the bounded contexts; concrete handlers implement
+  them for their respective messages. The diagram does not prescribe specific
+  handler classes or an event workflow. A separate dispatcher or publisher remains
+  optional technical plumbing if routing becomes useful.
+  Data-only values and messages are candidates for frozen dataclasses; immutable
+  tuples preserve selected sensor/actuator order, while Mapping describes read-only
+  access. Use StrEnum for closed string-valued choices. TypedDict may describe a
+  serialized catalog payload once its schema is defined, but parsed data still
+  requires runtime validation before becoming domain objects; annotations and
+  dataclasses do not validate untrusted input. Mapping fields in frozen dataclasses
+  also need immutable or defensively copied values if deep immutability is required.
+  These are candidate Python representations, not a requirement to use every type.
+  Group labels use lowercase Python-style package names as provisional module names;
+  they do not prescribe a final package layout or make every group a bounded context.
+  The cli package is a technical delivery boundary, not a bounded context. The
+  shared package represents a candidate Shared Kernel: a subset jointly governed
+  by participating contexts, not an additional bounded context.
   The diagram does not describe implemented classes or guarantee platform support.
 end note
 @enduml
