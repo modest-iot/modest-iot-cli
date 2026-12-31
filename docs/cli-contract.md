@@ -10,11 +10,34 @@ This document defines command syntax, input rules, process exit codes, and the s
 - Options may appear in any order after the leaf command. Repeating a scalar option, supplying an unknown option, or supplying an unknown enum token is an input error; the CLI does not silently choose or substitute a value.
 - Required input is never prompted for. Missing values and malformed input fail before the operation runs.
 - `PATH` values use the host operating system's path syntax. Paths returned in JSON are normalized relative to the command's project or destination root and use `/` separators.
-- Framework releases are not selected with a CLI option. A configured, explicit release source supplies the release for each edition; a missing mapping is a configuration/input error, never an implicit “latest” release.
-- Component IDs and board IDs are opaque catalog identifiers. Their existence and compatibility are checked against versioned metadata, not inferred from their spelling.
+- Framework releases are not selected with a CLI option. For `miot init`, the installed distribution supplies a `framework-releases.json` configuration resource with an explicit release mapping for each edition it offers; a missing mapping is a configuration/input error, never an implicit “latest” release. The resource has this shape:
+
+  ```json
+  {
+    "schema_version": 1,
+    "releases": {
+      "arduino": "v2.1.0"
+    }
+  }
+  ```
+
+  `schema_version` must be the integer `1`. `releases` is a mapping from metadata edition identifiers (`arduino` and, when offered, `esp_idf`) to non-empty identifiers of exact released framework versions; the CLI token `esp-idf` maps to the metadata key `esp_idf`. An edition is offered only when the distribution has an exact released framework version to map. In the current Phase 1 baseline, the distribution maps `arduino` to `v2.1.0` and does not offer `esp_idf`: upstream ESP-IDF component support is in development and has no released framework version. Therefore, `--edition esp-idf` fails before compatibility validation with a configuration error (exit code `2`) because its release mapping is absent; the distribution must not map it to a roadmap state, guessed identifier, or moving `latest` alias. If a future distribution offers `esp_idf`, it must map it to an exact released framework version. The same configuration-error outcome applies when any requested edition has no entry or the resource is missing or invalid. The CLI does not infer a release from the edition or accept a release override. A resolved identifier is used unchanged for all release-scoped metadata lookups and is persisted in the generated project manifest. This release-resolution failure is distinct from compatibility rejection: only after a release is resolved can compatibility validation reject a recognized selection as unsupported.
+- Component IDs and board IDs are opaque catalog identifiers. Their existence and compatibility are checked against versioned metadata, not inferred from their spelling. Component IDs are non-empty and must not contain `=`; `=` is reserved as the `--config` value delimiter. Component IDs may contain `.` because configuration keys may not.
 - `-h` and `--help` display help and exit `0`; they do not dispatch a command and do not produce a JSON result.
 
 ## Command syntax
+
+Help is available without the arguments required to run an operation:
+
+```text
+miot [-h | --help]
+miot init [-h | --help]
+miot catalog [-h | --help]
+miot doctor [-h | --help]
+miot agent [-h | --help]
+miot agent sync [-h | --help]
+miot docs [-h | --help]
+```
 
 ### `miot init`
 
@@ -43,9 +66,9 @@ miot init NAME
 | `--connectivity` | Optional; defaults to `none` | Selects one connectivity component or explicitly selects none; `none` is a reserved literal, not a component ID. |
 | `--ide` | Optional: `arduino-ide` or `clion` | Adds an IDE preference; it does not select or change the build integration. |
 | `--simulator` | Optional: `wokwi` | Requests a simulator overlay, which is accepted only with verified metadata for the exact selection. |
-| `--config` | Repeatable; defaults to no explicit values | Supplies a component configuration value as `COMPONENT_ID.KEY=JSON_SCALAR`. `JSON_SCALAR` is one JSON string, number (including integer), or boolean (not `null`, an array, or an object). The parser splits at the first `=` and the final `.` before it; the catalog schema validates the key and type. |
+| `--config` | Repeatable; defaults to no explicit values | Supplies a component configuration value as `COMPONENT_ID.KEY=JSON_SCALAR`. `JSON_SCALAR` is one JSON string, number (including integer), or boolean (not `null`, an array, or an object). The parser splits at the first `=` and the final `.` before it; component ID and key must be non-empty, component IDs must not contain `=`, and configuration keys must not contain `.`, so dotted component IDs remain unambiguous. The catalog schema validates whether the key is declared and the value has its declared type. |
 
-Component IDs must be unique across sensor, actuator, and connectivity selections. A repeated configuration key for the same component is rejected; configuration values are not echoed in errors. Catalog defaults may satisfy required fields, but the CLI does not invent values. Compatibility, dependencies, resource conflicts, and all other metadata constraints are evaluated before any destination file is written.
+Component IDs must be unique across sensor, actuator, and connectivity selections. A repeated selected ID or repeated configuration key for the same component is a malformed request and fails before dispatch. Invalid `--config` syntax or a non-scalar/invalid JSON value is likewise a pre-dispatch input error. Catalog-dependent failures are dispatched: `unknown_component` applies only when an ID explicitly selected by `--sensor`, `--actuator`, or `--connectivity` is absent from the catalog. `invalid_component_configuration` applies when `--config` refers to an ID that was not selected, or when it refers to a selected catalog component with an undeclared key or a scalar that does not match the catalog-declared type. A `--config` reference to an unselected ID produces only `invalid_component_configuration`, even if that ID is also absent from the catalog; it does not independently produce `unknown_component`. Configuration values are not echoed in errors. Catalog defaults may satisfy required fields, but the CLI does not invent values. Compatibility, dependencies, resource conflicts, and all other metadata constraints are evaluated before any destination file is written.
 
 ### `miot catalog`
 
@@ -69,7 +92,25 @@ miot doctor [--project-root PATH] [--json]
 miot agent sync --scope SCOPE [--destination PATH] [--json]
 ```
 
-`--scope` is required and is one of `junie`, `cursor`, or `github-copilot`. These scopes target `.junie/`, `.cursorrules`, or `.github/copilot-instructions.md`, respectively; the selected pack may contain more than one file under that target. `--destination` is the root under which pack-relative paths are resolved and defaults to the current working directory. The project manifest used for edition/release matching is read from the current working directory, independently of `--destination`.
+`--scope` is required and is one of `junie`, `cursor`, or `github-copilot`. These scopes target `.junie/`, `.cursorrules`, or `.github/copilot-instructions.md`, respectively. A `junie` pack must contain one or more files whose resolved paths are beneath `.junie/`. A `cursor` or `github-copilot` pack must contain exactly one file, resolved to `.cursorrules` or `.github/copilot-instructions.md`, respectively; those targets are files, not directories. A pack whose file count does not satisfy the requested scope is not compatible. `--destination` is the root under which pack-relative paths are resolved and defaults to the current working directory. The project manifest used for edition/release matching is read from the current working directory, independently of `--destination`.
+
+The canonical manifest is `miot-project.json` at the project root. `miot doctor --project-root PATH` reads `PATH/miot-project.json`; `miot agent sync` reads `./miot-project.json` from the current working directory. The schema-v1 document is:
+
+```json
+{
+  "schema_version": 1,
+  "framework_edition": "arduino",
+  "framework_release": "v2.1.0",
+  "ecosystem_train": null,
+  "build_integration": "arduino_cli",
+  "board_id": "board-id",
+  "simulator": null
+}
+```
+
+All listed properties are required. `schema_version` is the integer `1`; every other property is either a non-empty string of the indicated identifier/version or `null` when that fact is not declared. `framework_edition` is `arduino` or `esp_idf`; `build_integration` is `arduino_cli`, `platformio`, `esp_idf`, or `cmake`; `simulator` is `wokwi` or `null`. `framework_release`, `ecosystem_train`, and `board_id` are opaque non-empty strings when non-null. Unknown properties are ignored in schema version 1; a missing required property, wrong type, unsupported schema version, or invalid enum value makes the manifest invalid. A generated project manifest must contain non-null `framework_edition`, `framework_release`, `build_integration`, and `board_id` values matching the validated selection; `ecosystem_train` and `simulator` may be `null` when not selected or declared.
+
+For a readable, valid manifest, a pack's non-null `framework_edition` or `framework_release` constraint must exactly match the corresponding manifest value; an unconstrained dimension matches any value. If either dimension is `null` in an otherwise valid manifest, a pack may constrain only the dimension that is non-null, and that constraint must match exactly. If the manifest is missing, invalid, or unreadable, neither dimension is available and only packs unconstrained on both edition and release are eligible. No value is inferred from the other dimension and no newest-pack fallback is used; if no pack meets these rules and the requested scope's file-count requirements, the result is `unavailable` with reason `no_compatible_pack`.
 
 Synchronization uses a compatible pack available to the installation; this contract does not require network access or an AI service. It creates absent files, updates only files whose recorded managed hash still matches, and reports conflicts instead of overwriting user-authored or changed content. There is no force-overwrite option in this contract. No compatible pack, conflicts, and operational failures are reported as distinct result variants.
 
@@ -102,7 +143,7 @@ The envelope is:
 - `command` is the canonical command path: `init`, `catalog`, `doctor`, `agent sync`, or `docs`.
 - `result.kind` is the required discriminator. Its value identifies exactly one result variant listed below; fields from other variants are not emitted.
 - Object key order is not significant. Array ordering is significant where noted. JSON uses standard JSON values only; non-finite numbers are not allowed.
-- Optional or unknown values are represented as `null`; collections are always arrays and are empty when there are no entries. Set-valued catalog fields are sorted lexicographically by their serialized string value. `components` is sorted by `id`; path arrays are sorted lexicographically by normalized path; `violations` is sorted by `code` then `selection_paths`; and `diagnostics` is sorted by `check`, `status`, then `message`. `resource_requirements` preserves metadata order.
+- Every property required by a result or object shape below is emitted. `null` is used only for fields explicitly declared nullable; an empty collection means the value is known and has no entries, not that it is unknown. Collections are arrays in JSON. Set-valued catalog fields are sorted lexicographically by their serialized string value. `components` is sorted by `id` then `framework_release`; each `(id, framework_release)` pair occurs at most once in a result. Path arrays are sorted lexicographically by normalized path; `violations` is sorted by `code` then `selection_paths`; and `diagnostics` is sorted by `check`, `status`, then `message`. `resource_requirements` preserves metadata order.
 - Consumers must ignore unknown object properties. Adding optional fields is backward-compatible; changing or removing a field, changing its meaning/type, or adding a new result `kind` requires a new `schema_version`. Consumers must reject an unsupported schema version or result kind rather than guess.
 
 ### Result variants
@@ -152,7 +193,22 @@ All field names below are exact JSON names. Enum-like values are lowercase `snak
 }
 ```
 
-`kind` is `sensor`, `actuator`, or `connectivity`. `value_type` is `string`, `integer`, `number`, or `boolean`; `default_value: null` means that no default is declared, and `null` is not a valid configured scalar in schema version 1. A resource `value` is either `{ "kind": "fixed", "value": "..." }` or `{ "kind": "configuration", "key": "..." }`. Evidence references are metadata provenance, not claims that a project was built or hardware-qualified.
+All properties in the `Component` example are required and non-null, except `configuration_schema` entries' `default_value`, which is required but nullable. An omitted required property or a `null` in any other `Component` field is invalid; unknown metadata must not be represented as an empty collection. If required catalog metadata is unknown, the entry is not eligible to be emitted as a complete schema-v1 `Component`.
+
+| Property | Schema-v1 contract |
+|---|---|
+| `id`, `name`, `framework_release` | Non-empty strings. `id` and `framework_release` are stable catalog identifiers; `name` is the display name. Component IDs must not contain `=`; periods are permitted in IDs. |
+| `kind` | One of `sensor`, `actuator`, or `connectivity`. |
+| `generation_binding` | Object with required `component_template_id: string` and `framework_api_reference: MetadataReference`. |
+| `evidence` | Required `MetadataReference`. |
+| `supported_editions` | Array of unique edition identifiers. An empty array means no edition is supported. |
+| `supported_build_integrations` | Array of unique build-integration identifiers. An empty array means no integration is supported. |
+| `supported_board_ids` | Array of unique board identifier strings. An empty array means no board is supported. |
+| `dependencies` | Array of unique component ID strings required alongside this component; an empty array means there are no component dependencies. |
+| `configuration_schema` | Object keyed by non-empty configuration keys that do not contain `.`. Each value has required `value_type`, `required`, and `default_value` properties as defined below; an empty object means no configurable fields. |
+| `resource_requirements` | Array of resource requirement objects as defined below; an empty array means no declared resource requirements. |
+
+`MetadataReference` is an object with required, non-empty string properties `source`, `version`, and `reference`. `generation_binding.component_template_id` is a non-empty string. Each configuration field's `value_type` is `string`, `integer`, `number`, or `boolean`; `required` is a boolean; and `default_value` is either `null` (no default declared) or a scalar matching `value_type`. A `null` is not a valid configured scalar in schema version 1. Each resource requirement has required `resource: string` and `value`; `value` is either `{ "kind": "fixed", "value": "..." }` or `{ "kind": "configuration", "key": "..." }`, with string values/keys; a configuration `key` must identify a declared `configuration_schema` entry and follow the same non-empty, no-period rule. Evidence references are metadata provenance, not claims that a project was built or hardware-qualified.
 
 In catalog arrays, edition values are `arduino` or `esp_idf`; build-integration values are `arduino_cli`, `platformio`, `esp_idf`, or `cmake`. These are serialized metadata identifiers, not support claims. The upstream framework roadmap's native ESP-IDF component work does not by itself establish `miot` support or a released framework version for that integration.
 
@@ -171,7 +227,7 @@ In catalog arrays, edition values are `arduino` or `esp_idf`; build-integration 
 
 ### Input errors and output channels
 
-Malformed syntax, missing required values, unknown options/tokens, invalid scalar JSON, invalid configuration keys/types, or a missing release-source mapping fail before handler dispatch with exit code `2`. These errors have no typed command result: stdout is empty and a human-readable diagnostic is written to stderr, even when `--json` was present. A dispatched operation failure is instead represented in the command's JSON `result` and has no duplicate stderr diagnostic. Error messages must not reveal credentials or sensitive configuration values.
+Malformed syntax, missing required values, unknown options/tokens, malformed `--config` syntax, invalid or non-scalar configuration JSON, duplicate selected component IDs, duplicate configuration keys, or a missing release-source mapping fail before handler dispatch with exit code `2`. These errors have no typed command result: stdout is empty and a human-readable diagnostic is written to stderr, even when `--json` was present. Catalog-dependent failures are dispatched `init` compatibility rejections with exit code `1`: `unknown_component` applies only to explicitly selected IDs absent from the catalog; `invalid_component_configuration` applies to unselected `--config` references, undeclared keys, and values that do not match the declared type. A `--config` reference to an unselected ID does not also produce `unknown_component`. A dispatched operation failure is represented in the command's JSON `result` and has no duplicate stderr diagnostic. Error messages must not reveal credentials or sensitive configuration values.
 
 ## Exit codes
 
