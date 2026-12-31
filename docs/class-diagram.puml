@@ -1,0 +1,301 @@
+@startuml
+title Modest IoT CLI — conceptual class diagram
+left to right direction
+skinparam packageStyle rectangle
+
+package "Shared Kernel (candidate)" as Shared {
+  class ComponentId <<value object>>
+  class BoardId <<value object>>
+  class BoardTarget <<value object>> {
+    id: BoardId
+  }
+  enum FrameworkEdition {
+    ARDUINO
+    ESP_IDF
+  }
+  enum BuildIntegration {
+    ARDUINO_CLI
+    PLATFORMIO
+    CMAKE
+  }
+  enum IDEKind {
+    ARDUINO_IDE
+    CLION
+  }
+  enum SimulatorKind {
+    WOKWI
+  }
+}
+
+package "Command-line Input Contract" as CommandLine {
+  class CommandSpecification <<input contract>> {
+    name: str
+  }
+  class ParameterSpecification <<input contract>> {
+    name: str
+    kind: ParameterKind
+    value_type: type
+    required: bool
+  }
+  enum ParameterKind {
+    POSITIONAL
+    OPTION
+  }
+  class CommandLineRequest <<input contract>> {
+    command_name: str
+    values: dict[str, str | list[str]]
+  }
+
+  CommandSpecification *-- "1..*" ParameterSpecification
+  CommandLineRequest ..> CommandSpecification : conforms to
+  ParameterSpecification ..> BuildIntegration : value type for --build-integration
+  ParameterSpecification ..> BoardTarget : value type for --board
+  ParameterSpecification ..> IDEKind : value type for optional --ide
+  ParameterSpecification ..> SimulatorKind : value type for optional --simulator
+}
+
+package "Project Design and Scaffolding" as Project {
+  class ProjectSpecification <<aggregate root>> {
+    project_name: ProjectName
+    edition: FrameworkEdition
+    build_integration: BuildIntegration
+    board: BoardTarget
+    device: DeviceSpecification
+    connectivity_id: ComponentId | None
+    ide: IDEKind | None
+    simulation: SimulationSelection | None
+  }
+  class ProjectName <<value object>>
+  class SimulationSelection <<value object>> {
+    simulator: SimulatorKind
+    scenario_id: str
+  }
+  class DeviceSpecification <<value object>> {
+    sensor_ids: set[ComponentId]
+    actuator_ids: set[ComponentId]
+  }
+  class ComponentSummary <<boundary contract>>
+  class BoardProfile <<boundary contract>> {
+    id: BoardId
+    build_target_ids: dict[BuildIntegration, str]
+    wokwi_board_id: str | None
+  }
+  class CompatibilityPolicy <<domain service>>
+  class ProjectGenerationPlan <<value object>>
+  class ProjectLayoutPlanner <<domain service>>
+  abstract class BuildProjectLayout <<layout profile>>
+  class ArduinoSketchLayout
+  class PlatformIOProjectLayout
+  class CMakeProjectLayout <<future candidate>>
+  abstract class ProjectFileSpecification <<artifact descriptor>> {
+    relative_path: str
+    template_id: str
+  }
+  abstract class FirmwareSourceSpecification
+  class ArduinoPrimaryInoSpecification
+  class PlatformIOCppEntryPointSpecification
+  abstract class BuildManifestSpecification
+  class PlatformIOIniSpecification
+  class CMakeListsSpecification <<future candidate>>
+  class BuildEnvironmentConfigurationSpecification <<optional artifact>>
+  class ArduinoSketchYamlSpecification <<optional artifact>>
+  class WokwiTomlSpecification <<optional artifact>>
+  class WokwiDiagramJsonSpecification <<optional artifact>>
+  class BuildOutputLayout <<value object>> {
+    firmware_path: str
+    debug_symbols_path: str | None
+  }
+  class RenderedProjectFile <<value object>> {
+    relative_path: str
+    content: str
+  }
+  class InitializeProject <<application service>>
+  interface ComponentCatalogQuery <<boundary contract>>
+  interface BoardProfileQuery <<boundary contract>>
+  interface TemplateRenderer
+  interface ProjectWriter
+
+  ProjectSpecification *-- ProjectName
+  ProjectSpecification *-- BoardTarget
+  ProjectSpecification *-- DeviceSpecification
+  ProjectSpecification ..> SimulationSelection
+  ProjectSpecification ..> BuildIntegration
+  ProjectSpecification ..> IDEKind : optional editor selection
+  ProjectGenerationPlan *-- "1..*" ProjectFileSpecification
+  BuildIntegration ..> BuildProjectLayout : selects project shape
+  ProjectLayoutPlanner ..> BuildProjectLayout : chooses layout
+  BuildProjectLayout ..> ProjectGenerationPlan : describes file set
+  BuildProjectLayout <|-- ArduinoSketchLayout
+  BuildProjectLayout <|-- PlatformIOProjectLayout
+  BuildProjectLayout <|-- CMakeProjectLayout
+  ProjectFileSpecification <|-- FirmwareSourceSpecification
+  FirmwareSourceSpecification <|-- ArduinoPrimaryInoSpecification
+  FirmwareSourceSpecification <|-- PlatformIOCppEntryPointSpecification
+  ProjectFileSpecification <|-- BuildManifestSpecification
+  BuildManifestSpecification <|-- PlatformIOIniSpecification
+  BuildManifestSpecification <|-- CMakeListsSpecification
+  ProjectFileSpecification <|-- BuildEnvironmentConfigurationSpecification
+  BuildEnvironmentConfigurationSpecification <|-- ArduinoSketchYamlSpecification
+  ProjectFileSpecification <|-- WokwiTomlSpecification
+  ProjectFileSpecification <|-- WokwiDiagramJsonSpecification
+  CompatibilityPolicy ..> ProjectSpecification
+  CompatibilityPolicy ..> ComponentSummary
+  CompatibilityPolicy ..> BoardProfile
+  BoardTarget ..> BoardProfile : resolves canonical board id
+  InitializeProject ..> ProjectSpecification
+  InitializeProject ..> CompatibilityPolicy
+  InitializeProject ..> ComponentCatalogQuery
+  InitializeProject ..> BoardProfileQuery
+  InitializeProject ..> ProjectLayoutPlanner
+  InitializeProject ..> TemplateRenderer
+  InitializeProject ..> ProjectWriter
+  InitializeProject ..> ProjectGenerationPlan
+  ProjectLayoutPlanner ..> ProjectSpecification
+  ProjectLayoutPlanner ..> ProjectGenerationPlan : selects required files
+  ProjectLayoutPlanner ..> BoardProfile : resolves integration target ids
+  ArduinoSketchLayout ..> ArduinoPrimaryInoSpecification
+  ArduinoSketchLayout ..> ArduinoSketchYamlSpecification : optional build profile
+  PlatformIOProjectLayout ..> PlatformIOIniSpecification
+  PlatformIOProjectLayout ..> PlatformIOCppEntryPointSpecification
+  CMakeProjectLayout ..> CMakeListsSpecification
+  BoardProfileQuery ..> BoardProfile : returns verified target mapping
+  TemplateRenderer ..> ProjectFileSpecification : renders with project data
+  TemplateRenderer ..> RenderedProjectFile : returns
+  ProjectWriter ..> RenderedProjectFile : writes
+  BuildIntegration ..> BuildOutputLayout : defines output convention
+  WokwiTomlSpecification ..> BuildOutputLayout : references expected outputs
+  WokwiDiagramJsonSpecification ..> BoardTarget
+  WokwiDiagramJsonSpecification ..> BoardProfile : selects simulator board id
+  WokwiDiagramJsonSpecification ..> DeviceSpecification
+  ComponentCatalogQuery ..> ComponentSummary : returns verified summaries
+}
+
+package "Component Catalog" as Catalog {
+  class ComponentCatalog <<aggregate root>>
+  abstract class ComponentDefinition <<entity>> {
+    id: ComponentId
+    name: str
+    supported_editions: set[FrameworkEdition]
+    supported_build_integrations: set[BuildIntegration]
+    supported_board_ids: set[BoardId]
+  }
+  class SensorDefinition
+  class ActuatorDefinition
+  class ConnectivityDefinition
+  class ListCatalog <<application service>>
+  interface ComponentCatalogRepository <<repository>>
+  class JsonCatalogAdapter <<adapter>>
+
+  ComponentCatalog *-- "0..*" ComponentDefinition
+  ComponentDefinition <|-- SensorDefinition
+  ComponentDefinition <|-- ActuatorDefinition
+  ComponentDefinition <|-- ConnectivityDefinition
+  ListCatalog ..> ComponentCatalogRepository
+  ComponentCatalogRepository ..> ComponentCatalog
+  JsonCatalogAdapter ..|> ComponentCatalogRepository
+}
+
+package "Environment Diagnostics" {
+  class RunDoctor <<application service>>
+  class EnvironmentDiagnostic <<value object>> {
+    check: str
+    status: str
+    message: str
+  }
+  interface EnvironmentProbe
+  interface ProjectManifestReader
+  interface TrainCompatibilitySource
+
+  RunDoctor ..> EnvironmentProbe
+  RunDoctor ..> ProjectManifestReader
+  RunDoctor ..> TrainCompatibilitySource
+  RunDoctor ..> EnvironmentDiagnostic : reports
+}
+
+package "AI Guidance Synchronization" {
+  class SyncAgentGuidance <<application service>>
+  class GuidancePack <<entity>>
+  class SyncPlan <<value object>>
+  class GuidanceSyncPolicy <<domain service>>
+  interface GuidancePackSource
+  interface GuidanceTargetWriter
+
+  SyncAgentGuidance ..> GuidancePackSource
+  SyncAgentGuidance ..> GuidanceSyncPolicy
+  SyncAgentGuidance ..> GuidanceTargetWriter
+  GuidanceSyncPolicy ..> GuidancePack
+  GuidanceSyncPolicy ..> SyncPlan
+}
+
+package "Documentation Navigation" {
+  class ShowDocumentation <<application service>>
+  class DocumentationUrl <<value object>>
+  interface BrowserLauncher
+
+  ShowDocumentation ..> DocumentationUrl
+  ShowDocumentation ..> BrowserLauncher
+}
+
+package "Adapters" {
+  class TyperCommandAdapter <<inbound adapter>>
+  class ProjectRequestMapper <<adapter>>
+  class ComponentCatalogAcl <<anti-corruption layer>>
+  class JinjaTemplateRenderer <<adapter>>
+  class FilesystemProjectWriter <<adapter>>
+  class ProcessEnvironmentProbe <<adapter>>
+  class FilesystemManifestReader <<adapter>>
+  class VersionedGuidancePackSource <<adapter>>
+  class SafeGuidanceTargetWriter <<adapter>>
+  class SystemBrowserLauncher <<adapter>>
+}
+
+TyperCommandAdapter ..> CommandSpecification : defines command syntax
+TyperCommandAdapter ..> CommandLineRequest : parses raw values
+TyperCommandAdapter ..> ProjectRequestMapper
+ProjectRequestMapper ..> CommandLineRequest
+ProjectRequestMapper ..> ProjectSpecification : maps to typed selection
+ProjectRequestMapper ..> InitializeProject : invokes with typed request
+TyperCommandAdapter ..> ListCatalog
+TyperCommandAdapter ..> RunDoctor
+TyperCommandAdapter ..> SyncAgentGuidance
+TyperCommandAdapter ..> ShowDocumentation
+ComponentCatalogAcl ..|> ComponentCatalogQuery
+ComponentCatalogAcl ..> ListCatalog
+JinjaTemplateRenderer ..|> TemplateRenderer
+FilesystemProjectWriter ..|> ProjectWriter
+ProcessEnvironmentProbe ..|> EnvironmentProbe
+FilesystemManifestReader ..|> ProjectManifestReader
+VersionedGuidancePackSource ..|> GuidancePackSource
+SafeGuidanceTargetWriter ..|> GuidanceTargetWriter
+SystemBrowserLauncher ..|> BrowserLauncher
+
+Project ..> Catalog : query through an explicit boundary contract
+Project ..> Shared : uses agreed value objects
+Catalog ..> Shared : uses agreed value objects
+
+note bottom
+  Conceptual proposal only: names, context boundaries, aggregates, and relationships
+  must be refined against accepted stories and verified framework interfaces.
+  DeviceSpecification keeps the framework's Device, Sensor, and Actuator vocabulary
+  explicit; connectivity remains a separate integration selection.
+  Build integration, board target, IDE, and simulator are independent selections.
+  An Arduino sketch is a folder layout with a matching primary .ino file; PlatformIO
+  uses a project manifest and separate C++ entry point; these are different source
+  layouts. A native CMake manifest is a future candidate, not a Phase 1 integration.
+  CLion can open a PlatformIO project without separate IDE metadata; CMakeLists.txt
+  defines a build integration, while CMakeFiles/ is generated build state, not input.
+  Wokwi run configuration references expected build outputs; its circuit diagram is
+  a separate artifact and both are emitted only for a verified scenario.
+  The selected simulator does not define a scenario; compatibility metadata resolves
+  a verified scenario from the board and component selections.
+  Build settings remain in the integration manifest unless a supported workflow calls
+  for a separate profile file; generated settings must not be duplicated.
+  BoardProfile maps canonical board identifiers to integration-specific target IDs and
+  an optional simulator board ID, keeping tool-specific naming out of CLI selections.
+  The generation plan lists file specifications; rendering produces file content,
+  and the writer handles only rendered files.
+  The Shared Kernel is a candidate subset jointly governed by participating contexts,
+  not an additional bounded context.
+  The diagram does not describe implemented classes or guarantee platform support.
+end note
+@enduml
