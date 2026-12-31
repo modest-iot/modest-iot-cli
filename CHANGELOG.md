@@ -8,9 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Installable Typer CLI foundation with shared output and exit handling, schema-v1 project-manifest contracts, and the `miot catalog` command.
+- Versioned component and board-profile metadata validation, exact framework-release resolution, and fail-closed full-selection compatibility checks; the bundled supported catalog remains empty pending reviewed generated-output evidence.
 - Initial project documentation for the CLI’s purpose, roadmap status, contribution process, accessibility expectations, user stories, and architectural direction.
 - Contributor guidance for Conventional Commits, Semantic Versioning, and Git Flow Helper branch practices.
-- Planned CLI, project-configuration, compatibility, and acceptance-test specifications; no CLI behavior is implemented or claimed.
+- Updated the README and interface/support documentation to distinguish implemented commands from planned capabilities without claiming unverified target support.
 - README branding with the product logo and roadmap, Python-version, and license badges.
+
+### Changed
+
+- Expanded Python package docstrings to describe module, class, and callable behavior, including parameters, return values, exceptions, and side effects where applicable.
 
 There are no released CLI versions to list yet. Future entries should describe shipped behavior and link to release tags; planned work belongs in roadmap documentation rather than being presented as delivered.
