@@ -46,6 +46,8 @@ Use the helper’s corresponding start/finish operations rather than bypassing t
 
 There is currently no supported setup or test command. Until supported setup instructions and a test configuration are established, contributors should limit claims of verification to checks that actually exist and can be run. Do not report the sample `main.py` as a working CLI check.
 
+The [implementation-facing test plan](docs/test-plan.md) maps product acceptance criteria to planned test levels, fixtures, and release gates. It is guidance for future implementation, not a runnable test suite or a test command.
+
 When implementation begins, the repository should document reproducible setup, test, lint, and formatting commands here. The declared direction is Python 3.12+ with Typer and Jinja2; dependency compatibility still needs validation as implementation proceeds. Python code documentation follows PEP 257.
 
 ## Pull request expectations
