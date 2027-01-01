@@ -1,6 +1,7 @@
 """Exercise the ``init`` command boundary and safe project-file writer."""
 
 import json
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -284,6 +285,77 @@ def test_project_request_normalizes_cli_ids_and_keeps_roles_distinct() -> None:
         "ecosystem_train": None,
         "build_integration": "arduino_cli",
         "board_id": "board.fixture",
+        "simulator": None,
+    }
+
+
+def test_init_generates_reviewed_arduino_cli_status_indicator_project(
+    tmp_path, monkeypatch
+) -> None:
+    """Generate and compare the exact evidence-backed project snapshot.
+
+    Args:
+        tmp_path: Isolated command working directory.
+        monkeypatch: Pytest fixture used to set that working directory.
+
+    Returns:
+        ``None``.
+
+    Side Effects:
+        Creates the generated status-indicator project below ``tmp_path``.
+    """
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "status-indicator",
+            "--edition",
+            "arduino",
+            "--build-integration",
+            "arduino-cli",
+            "--board",
+            "board.esp32-devkit-v1",
+            "--actuator",
+            "actuator.status_indicator_led",
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == ExitCode.SUCCESS
+    envelope = json.loads(result.stdout)
+    assert envelope["result"]["kind"] == "generated"
+    assert envelope["result"]["written_paths"] == [
+        "README.md",
+        "miot-project.json",
+        "status-indicator.ino",
+    ]
+
+    actual_project = tmp_path / "status-indicator"
+    expected_project = (
+        Path(__file__).parent
+        / "fixtures"
+        / "generated"
+        / "arduino_cli_esp32_devkit_v1_status_indicator"
+    )
+    actual_files = {
+        path.relative_to(actual_project).as_posix(): path.read_bytes()
+        for path in actual_project.rglob("*")
+        if path.is_file()
+    }
+    expected_files = {
+        path.relative_to(expected_project).as_posix(): path.read_bytes() + b"\n"
+        for path in expected_project.rglob("*")
+        if path.is_file()
+    }
+    assert actual_files == expected_files
+    assert json.loads((actual_project / "miot-project.json").read_text()) == {
+        "schema_version": 1,
+        "framework_edition": "arduino",
+        "framework_release": "v2.1.0",
+        "ecosystem_train": None,
+        "build_integration": "arduino_cli",
+        "board_id": "board.esp32-devkit-v1",
         "simulator": None,
     }
 
