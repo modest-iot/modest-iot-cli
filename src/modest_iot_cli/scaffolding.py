@@ -297,8 +297,9 @@ def initialize_project(
         framework_release: Resolved exact release identifier.
         compatibility_policy: Validated metadata/evidence policy.
         destination_parent: Directory beneath which the named project belongs.
-        renderer: Optional target-specific renderer. The CLI currently supplies
-            none because no exact target has both reviewed evidence and templates.
+        renderer: Optional target-specific renderer. The CLI supplies the
+            reviewed template renderer; direct callers may omit it, in which
+            case initialization reports a generation failure without writing.
 
     Returns:
         A typed compatibility rejection, generation failure, or file-writer result.
@@ -380,20 +381,12 @@ def _request_violations(
                 )
             )
 
-    if request.ide == "arduino-ide" and request.build_integration != "arduino_cli":
+    if request.ide is not None:
         violations.append(
             CompatibilityViolation(
                 "unsupported_selection",
-                "The Arduino IDE selection requires the arduino-cli build integration.",
-                ("ide", "build_integration"),
-            )
-        )
-    if request.ide == "clion" and request.build_integration != "platformio":
-        violations.append(
-            CompatibilityViolation(
-                "unsupported_selection",
-                "The CLion selection is modeled for the PlatformIO integration only.",
-                ("ide", "build_integration"),
+                "No reviewed IDE workflow exists for the exact project selection.",
+                ("ide", "build_integration", "board", "components"),
             )
         )
     if request.configurations:
