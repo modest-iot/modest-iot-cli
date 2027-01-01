@@ -14,7 +14,9 @@ def test_package_modules_classes_and_callables_have_docstrings() -> None:
     undocumented: list[str] = []
 
     for source_path in sorted(package_root.rglob("*.py")):
-        module = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+        module = ast.parse(
+            source_path.read_text(encoding="utf-8"), filename=str(source_path)
+        )
         relative_path = source_path.relative_to(package_root.parent.parent)
         for node in ast.walk(module):
             if not isinstance(
