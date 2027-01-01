@@ -12,7 +12,13 @@ import typer
 
 from .catalog import CatalogError
 from .compatibility import load_default_compatibility_policy
-from .contracts import CommandName, CommandResult, ExitCode, write_input_error, write_result
+from .contracts import (
+    CommandName,
+    CommandResult,
+    ExitCode,
+    write_input_error,
+    write_result,
+)
 from .releases import ReleaseResolutionError, load_default_release_map
 from .scaffolding import ProjectRequest, ProjectRequestError, initialize_project
 
@@ -96,7 +102,9 @@ def init_command(
         raise typer.Exit(code=int(exit_code))
 
     try:
-        framework_release = load_default_release_map().resolve(request.framework_edition)
+        framework_release = load_default_release_map().resolve(
+            request.framework_edition
+        )
         policy = load_default_compatibility_policy()
     except (CatalogError, ReleaseResolutionError) as error:
         exit_code = write_input_error(str(error))
@@ -120,7 +128,9 @@ def init_command(
     elif result_payload["kind"] == "destination_conflict_rejected":
         conflicts = result_payload["destination_conflicts"]
         assert isinstance(conflicts, list)
-        human_output = "Destination conflicts: " + ", ".join(str(path) for path in conflicts)
+        human_output = "Destination conflicts: " + ", ".join(
+            str(path) for path in conflicts
+        )
     elif result_payload["kind"] == "generation_failed":
         diagnostic = result_payload["diagnostic"]
         assert isinstance(diagnostic, dict)
@@ -133,7 +143,9 @@ def init_command(
         )
 
     raise typer.Exit(
-        code=int(write_result(result, json_output=json_output, human_output=human_output))
+        code=int(
+            write_result(result, json_output=json_output, human_output=human_output)
+        )
     )
 
 
@@ -153,7 +165,9 @@ def catalog_command(json_output: bool = typer.Option(False, "--json")) -> None:
     try:
         components = [
             component.to_dict()
-            for component in load_default_compatibility_policy().available_components().components
+            for component in load_default_compatibility_policy()
+            .available_components()
+            .components
         ]
     except (CatalogError, ReleaseResolutionError):
         exit_code = write_input_error("Bundled catalog metadata is invalid.")
@@ -165,14 +179,18 @@ def catalog_command(json_output: bool = typer.Option(False, "--json")) -> None:
             for component in components
         )
     else:
-        human_output = "No evidence-verified supported components are currently available."
+        human_output = (
+            "No evidence-verified supported components are currently available."
+        )
     result = CommandResult(
         CommandName.CATALOG,
         {"kind": "catalog", "components": components},
         ExitCode.SUCCESS,
     )
     raise typer.Exit(
-        code=int(write_result(result, json_output=json_output, human_output=human_output))
+        code=int(
+            write_result(result, json_output=json_output, human_output=human_output)
+        )
     )
 
 
