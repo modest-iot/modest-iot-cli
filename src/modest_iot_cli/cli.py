@@ -6,6 +6,7 @@ consistent. This module does not claim support for targets lacking reviewed
 generated-output evidence.
 """
 
+from importlib.metadata import version as package_version
 from pathlib import Path
 
 import typer
@@ -33,17 +34,33 @@ app = typer.Typer(
 
 
 @app.callback(invoke_without_command=True)
-def root(ctx: typer.Context) -> None:
-    """Display help when the user invokes ``miot`` without a subcommand.
+def root(
+    ctx: typer.Context,
+    version: bool = typer.Option(False, "--version", "-V", is_eager=True),
+) -> None:
+    """Display root help or the installed package version.
 
     Args:
         ctx: Typer's invocation context, used to determine whether a command
             was dispatched and to render the root help text.
+        version: When true, print the installed distribution version and exit.
 
     Returns:
-        ``None``. Help is written to standard output only when no subcommand
-        was selected.
+        ``None``. The version or root help is written to standard output when
+        requested; otherwise command dispatch proceeds normally.
+
+    Raises:
+        typer.Exit: With success status after displaying the version or root
+            help.
+
+    Side Effects:
+        Reads the installed ``modest-iot-cli`` distribution metadata and writes
+        requested version or help text to standard output.
     """
+    if version:
+        typer.echo(f"miot {package_version('modest-iot-cli')}")
+        raise typer.Exit()
+
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
 
