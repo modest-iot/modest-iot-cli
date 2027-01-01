@@ -5,6 +5,7 @@
 # Modest IoT CLI (`miot`)
 
 [![Project status: roadmap](https://img.shields.io/badge/status-roadmap-blue.svg)](https://modest-iot.com/docs/ecosystem/roadmap)
+[![Tests](https://github.com/modest-iot/modest-iot-cli/actions/workflows/tests.yml/badge.svg)](https://github.com/modest-iot/modest-iot-cli/actions/workflows/tests.yml)
 [![Python: 3.12+](https://img.shields.io/badge/python-%3E%3D3.12-blue.svg)](pyproject.toml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
 
