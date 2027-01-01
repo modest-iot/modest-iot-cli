@@ -7,13 +7,13 @@ from typer.testing import CliRunner
 
 from modest_iot_cli import scaffolding
 from modest_iot_cli.cli import app
+from modest_iot_cli.compatibility import CompatibilityPolicy
 from modest_iot_cli.contracts import ExitCode
 from modest_iot_cli.scaffolding import (
     ProjectRequest,
     ProjectRequestError,
     initialize_project,
 )
-from modest_iot_cli.compatibility import CompatibilityPolicy
 
 runner = CliRunner()
 
@@ -66,7 +66,9 @@ def test_init_help_does_not_require_project_options() -> None:
     assert "--board" in result.stdout
 
 
-def test_init_rejects_unsafe_project_name_before_dispatch(tmp_path, monkeypatch) -> None:
+def test_init_rejects_unsafe_project_name_before_dispatch(
+    tmp_path, monkeypatch
+) -> None:
     """Reject path traversal as an input error before filesystem changes.
 
     Args:
@@ -149,7 +151,9 @@ def test_file_writer_creates_synthetic_files_with_sorted_paths(tmp_path) -> None
         "written_paths": ["README.md", "src/main.cpp"],
     }
     assert (destination / "README.md").read_text(encoding="utf-8") == "Fixture only.\n"
-    assert (destination / "src/main.cpp").read_text(encoding="utf-8") == "int main() {}\n"
+    assert (destination / "src/main.cpp").read_text(
+        encoding="utf-8"
+    ) == "int main() {}\n"
 
 
 def test_file_writer_preserves_an_existing_destination(tmp_path) -> None:
@@ -179,7 +183,9 @@ def test_file_writer_preserves_an_existing_destination(tmp_path) -> None:
     assert existing_file.read_text(encoding="utf-8") == "user-owned\n"
 
 
-@pytest.mark.parametrize("relative_path", ["../escape.txt", "/absolute.txt", "src\\main.cpp"])
+@pytest.mark.parametrize(
+    "relative_path", ["../escape.txt", "/absolute.txt", "src\\main.cpp"]
+)
 def test_file_writer_rejects_unsafe_template_paths(tmp_path, relative_path) -> None:
     """Reject paths that could escape or ambiguously address the project root.
 
@@ -192,7 +198,9 @@ def test_file_writer_rejects_unsafe_template_paths(tmp_path, relative_path) -> N
     """
     destination = tmp_path / "project"
 
-    result = scaffolding.write_project_files(destination, {relative_path: "not written"})
+    result = scaffolding.write_project_files(
+        destination, {relative_path: "not written"}
+    )
 
     assert result.exit_code == ExitCode.OPERATION_FAILED
     assert result.result["kind"] == "generation_failed"
@@ -342,7 +350,9 @@ def test_project_request_rejects_duplicate_or_non_scalar_configuration(
         )
 
 
-def test_valid_configuration_values_are_not_echoed_in_rejection_json(tmp_path, monkeypatch) -> None:
+def test_valid_configuration_values_are_not_echoed_in_rejection_json(
+    tmp_path, monkeypatch
+) -> None:
     """Keep a syntactically valid secret-like value out of diagnostics.
 
     Args:
@@ -353,7 +363,7 @@ def test_valid_configuration_values_are_not_echoed_in_rejection_json(tmp_path, m
         ``None``.
     """
     monkeypatch.chdir(tmp_path)
-    secret_value = "sensor.temperature.api_key=\"private-sentinel\""
+    secret_value = 'sensor.temperature.api_key="private-sentinel"'
 
     result = runner.invoke(
         app,
