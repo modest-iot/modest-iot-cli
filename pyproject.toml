@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modest-iot-cli"
+version = "0.1.0"
+description = "Project scaffolding and verification tools for the Modest IoT ecosystem"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "jinja2>=3.1,<4.0",
+    "typer>=0.29.4,<1.0",
+]
+
+[project.optional-dependencies]
+test = ["click>=8.0,<9.0", "pytest>=8.3,<10.0"]
+lint = ["ruff>=0.11,<1.0"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[project.scripts]
+miot = "modest_iot_cli.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+modest_iot_cli = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

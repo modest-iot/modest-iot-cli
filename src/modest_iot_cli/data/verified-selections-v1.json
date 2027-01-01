@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "selections": [
+    {
+      "framework_edition": "arduino",
+      "framework_release": "v2.1.0",
+      "build_integration": "arduino_cli",
+      "board_id": "board.esp32-devkit-v1",
+      "component_ids": ["actuator.status_indicator_led"],
+      "generated_output_reference": "tests/fixtures/generated/arduino_cli_esp32_devkit_v1_status_indicator",
+      "evidence": {
+        "source": "Modest IoT CLI compatibility validation",
+        "version": "evidence-v1",
+        "reference": "docs/compatibility-evidence/arduino-cli-esp32-devkit-v1-v2.1.0.md"
+      }
+    }
+  ]
+}

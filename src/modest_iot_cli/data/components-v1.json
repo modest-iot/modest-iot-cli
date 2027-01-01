@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "actuator.status_indicator_led",
+      "name": "Status Indicator LED",
+      "kind": "actuator",
+      "framework_release": "v2.1.0",
+      "generation_binding": {
+        "component_template_id": "arduino_cli.status_indicator.esp32_devkit_v1.v1",
+        "framework_api_reference": {
+          "source": "Modest IoT Nano Framework",
+          "version": "v2.1.0",
+          "reference": "examples/StatusIndicator/StatusIndicator.ino"
+        }
+      },
+      "evidence": {
+        "source": "Modest IoT Nano Framework",
+        "version": "v2.1.0",
+        "reference": "examples/StatusIndicator/StatusIndicator.ino"
+      },
+      "supported_editions": ["arduino"],
+      "supported_build_integrations": ["arduino_cli"],
+      "supported_board_ids": ["board.esp32-devkit-v1"],
+      "dependencies": [],
+      "configuration_schema": {},
+      "resource_requirements": [
+        {
+          "resource": "pin",
+          "value": {"kind": "fixed", "value": "GPIO27"}
+        }
+      ]
+    }
+  ]
+}

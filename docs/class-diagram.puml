@@ -1,0 +1,1368 @@
+@startuml
+allowmixing
+title Modest IoT CLI — implemented architecture
+left to right direction
+skinparam packageStyle rectangle
+
+legend left
+|= Notation |= Meaning |
+| <<implemented>> | Present in the referenced module under src/modest_iot_cli/. |
+| <<function>> | A Python callable, not a class or service object. |
+| generated artifact | Project output produced by the CLI, not a miot runtime type. |
+endlegend
+
+package "modest_iot_cli.cli" as Cli {
+  class app <<implemented Typer instance>>
+  class root <<implemented callback>> {
+    --version / -V
+  }
+  class init_command <<implemented command>>
+  class catalog_command <<implemented command>>
+  class main <<implemented function>>
+}
+
+package "modest_iot_cli.contracts" as Contracts {
+  enum CommandName <<implemented StrEnum>> {
+    INIT
+    CATALOG
+    DOCTOR
+    AGENT_SYNC
+    DOCS
+  }
+  enum ExitCode <<implemented IntEnum>> {
+    SUCCESS
+    OPERATION_FAILED
+    INPUT_ERROR
+  }
+  class CommandRequest <<implemented frozen dataclass>> {
+    command: CommandName | str
+    inputs: Mapping[str, JsonValue]
+  }
+  class CommandResult <<implemented frozen dataclass>> {
+    command: CommandName | str
+    result: Mapping[str, JsonValue]
+    exit_code: ExitCode
+  }
+  class ProjectManifest <<implemented frozen dataclass>> {
+    schema_version: int
+    framework_edition: str | None
+    framework_release: str | None
+    ecosystem_train: str | None
+    build_integration: str | None
+    board_id: str | None
+    simulator: str | None
+  }
+  class ContractError <<implemented exception>>
+  class ProjectManifestError <<implemented exception>>
+  class ResultContractError <<implemented exception>>
+  class serialize_result <<function>>
+  class write_result <<function>>
+  class write_input_error <<function>>
+}
+
+package "modest_iot_cli.catalog" as Catalog {
+  class MetadataReference <<implemented frozen dataclass>> {
+    source: str
+    version: str
+    reference: str
+  }
+  class Component <<implemented frozen dataclass>> {
+    id: str
+    name: str
+    kind: str
+    framework_release: str
+    component_template_id: str
+    framework_api_reference: MetadataReference
+    evidence: MetadataReference
+    supported_editions: tuple[str, ...]
+    supported_build_integrations: tuple[str, ...]
+    supported_board_ids: tuple[str, ...]
+    dependencies: tuple[str, ...]
+    configuration_schema: Mapping[str, Mapping[str, object]]
+    resource_requirements: tuple[Mapping[str, object], ...]
+  }
+  class BoardProfile <<implemented frozen dataclass>> {
+    id: str
+    name: str
+    supported_editions: tuple[str, ...]
+    build_target_ids: Mapping[str, str]
+    wokwi_board_id: str | None
+    evidence: MetadataReference
+  }
+  class Catalog <<implemented frozen dataclass>>
+  class BoardProfileCatalog <<implemented frozen dataclass>>
+  class CatalogError <<implemented exception>>
+  Catalog *-- "0..*" Component
+  BoardProfileCatalog *-- "0..*" BoardProfile
+  Component ..> MetadataReference : framework API and metadata evidence
+  BoardProfile ..> MetadataReference : board evidence
+}
+
+package "modest_iot_cli.releases" as Releases {
+  class FrameworkReleaseMap <<implemented frozen dataclass>> {
+    releases: Mapping[str, str]
+    resolve(edition: str) -> str
+  }
+  class load_default_release_map <<function>>
+  class ReleaseResolutionError <<implemented exception>>
+}
+
+package "modest_iot_cli.compatibility" as Compatibility {
+  class ProjectSelection <<implemented frozen dataclass>> {
+    framework_edition: str
+    framework_release: str
+    build_integration: str
+    board_id: str
+    component_ids: tuple[str, ...]
+  }
+  class SupportEvidence <<implemented frozen dataclass>> {
+    framework_edition: str
+    framework_release: str
+    build_integration: str
+    board_id: str
+    component_ids: tuple[str, ...]
+    generated_output_reference: str
+    evidence: MetadataReference
+  }
+  class CompatibilityViolation <<implemented frozen dataclass>>
+  class CompatibilityPolicy <<implemented policy>> {
+    evaluate(selection: ProjectSelection) -> tuple[CompatibilityViolation, ...]
+    available_components() -> Catalog
+  }
+  class load_default_compatibility_policy <<function>>
+}
+
+package "modest_iot_cli.scaffolding" as Scaffolding {
+  class ComponentConfiguration <<implemented frozen dataclass>>
+  class ProjectRequest <<implemented frozen dataclass>> {
+    name: str
+    framework_edition: str
+    build_integration: str
+    board_id: str
+    sensor_ids: tuple[str, ...]
+    actuator_ids: tuple[str, ...]
+    connectivity_id: str | None
+    ide: str | None
+    simulator: str | None
+    configurations: tuple[ComponentConfiguration, ...]
+    selection(framework_release: str) -> ProjectSelection
+    manifest(framework_release: str) -> ProjectManifest
+  }
+  class ProjectRequestError <<implemented exception>>
+  class initialize_project <<function>>
+  class write_project_files <<function>>
+}
+
+package "modest_iot_cli.templates" as Templates {
+  class render_project_files <<function>>
+  artifact "<project-name>.ino" as StatusIndicatorSketch <<generated artifact>>
+  artifact "miot-project.json" as ProjectManifestFile <<generated artifact>>
+  artifact "README.md" as GeneratedReadme <<generated artifact>>
+}
+
+Cli::main ..> Cli::app : invokes
+Cli::init_command ..> Scaffolding::ProjectRequest : normalizes CLI options
+Cli::init_command ..> Releases::FrameworkReleaseMap : resolves exact edition release
+Cli::init_command ..> Releases::load_default_release_map : loads bundled mapping
+Releases::load_default_release_map ..> Releases::FrameworkReleaseMap
+Cli::init_command ..> Compatibility::CompatibilityPolicy : loads reviewed metadata
+Cli::init_command ..> Compatibility::load_default_compatibility_policy
+Cli::init_command ..> Scaffolding::initialize_project : delegates generation
+Cli::init_command ..> Templates::render_project_files : supplies renderer
+Cli::init_command ..> Contracts::write_result : emits typed outcome
+Cli::init_command ..> Contracts::write_input_error : reports pre-dispatch errors
+Cli::catalog_command ..> Compatibility::CompatibilityPolicy : queries supported components
+Cli::catalog_command ..> Compatibility::load_default_compatibility_policy
+Cli::catalog_command ..> Contracts::CommandResult : creates catalog result
+Contracts::CommandResult ..> Contracts::CommandName
+Contracts::CommandResult ..> Contracts::ExitCode
+Contracts::write_result ..> Contracts::CommandResult
+Contracts::write_result ..> Contracts::serialize_result
+Contracts::ProjectManifest ..> Contracts::ProjectManifestError
+Contracts::ProjectManifestError --|> Contracts::ContractError
+Contracts::ResultContractError --|> Contracts::ContractError
+Compatibility::SupportEvidence *-- Catalog::MetadataReference
+Compatibility::CompatibilityPolicy ..> Catalog::Component
+Compatibility::CompatibilityPolicy ..> Catalog::BoardProfile
+Compatibility::CompatibilityPolicy ..> Compatibility::SupportEvidence
+Compatibility::CompatibilityPolicy ..> Compatibility::ProjectSelection
+Compatibility::CompatibilityPolicy ..> Compatibility::CompatibilityViolation
+Compatibility::load_default_compatibility_policy ..> Compatibility::CompatibilityPolicy
+Scaffolding::ProjectRequest ..> Compatibility::ProjectSelection : selection()
+Scaffolding::ProjectRequest ..> Contracts::ProjectManifest : manifest()
+Scaffolding::ProjectRequest ..> Scaffolding::ProjectRequestError
+Scaffolding::initialize_project ..> Compatibility::CompatibilityPolicy : validates before rendering
+Scaffolding::initialize_project ..> Templates::render_project_files : calls only after acceptance
+Scaffolding::initialize_project ..> Contracts::CommandResult : returns outcome
+Scaffolding::initialize_project ..> Scaffolding::write_project_files : commits rendered files safely
+Templates::render_project_files ..> Scaffolding::ProjectRequest
+Templates::render_project_files ..> Contracts::ProjectManifest : includes serialized manifest
+Templates::render_project_files ..> Templates::StatusIndicatorSketch : renders for exact verified target
+Templates::render_project_files ..> Templates::ProjectManifestFile
+Templates::render_project_files ..> Templates::GeneratedReadme
+
+note bottom
+  This view follows current Python module and type names. It is intentionally
+  limited to implemented structures and does not imply that every accepted
+  CommandName has a CLI command: only init and catalog are currently registered.
+  Project initialization validates the exact complete selection before calling
+  its renderer; the staged writer prevents overwrites and reports rollback state.
+  The only successful generation path is the evidence-backed Arduino v2.1.0,
+  Arduino CLI, DOIT ESP32 DEVKIT V1, status-indicator actuator selection.
+  Compilation evidence is not physical-device qualification. IDE and simulator
+  overlays remain rejected without matching evidence.
+end note
+@enduml
+
+@startuml
+title Modest IoT CLI — planned target architecture
+left to right direction
+skinparam packageStyle rectangle
+
+package "provisional value types" as Shared {
+  class ComponentId <<frozen dataclass>> {
+    value: str
+  }
+  class BoardId <<frozen dataclass>> {
+    value: str
+  }
+  class BoardTarget <<frozen dataclass>> {
+    id: BoardId
+  }
+  enum FrameworkEdition <<StrEnum>> {
+    ARDUINO
+    ESP_IDF
+  }
+  class FrameworkRelease <<frozen dataclass>> {
+    value: str
+  }
+  class EcosystemTrainVersion <<frozen dataclass>> {
+    value: str
+  }
+  class MetadataReference <<frozen dataclass>> {
+    source: str
+    version: str
+    reference: str
+  }
+  class ComponentGenerationBinding <<frozen dataclass>> {
+    component_template_id: str
+    framework_api_reference: MetadataReference
+  }
+  ComponentGenerationBinding *-- MetadataReference
+  enum BuildIntegration <<StrEnum>> {
+    ARDUINO_CLI
+    PLATFORMIO
+    ESP_IDF
+    CMAKE
+  }
+  enum IDEKind <<StrEnum>> {
+    ARDUINO_IDE
+    CLION
+  }
+  enum SimulatorKind <<StrEnum>> {
+    WOKWI
+  }
+}
+
+package "input" as CommandLine {
+  class CommandSpecification <<input contract, frozen dataclass>> {
+    name: str
+  }
+  class ParameterSpecification <<input contract, frozen dataclass>> {
+    name: str
+    kind: ParameterKind
+    value_type: type[object]
+    required: bool
+    multiple: bool
+  }
+  enum ParameterKind <<StrEnum>> {
+    POSITIONAL
+    OPTION
+  }
+  class CommandLineRequest <<input contract, frozen dataclass>> {
+    command_name: str
+    values: Mapping[str, str | tuple[str, ...]]
+    json_requested: bool
+  }
+
+  CommandSpecification *-- "1..*" ParameterSpecification
+  CommandLineRequest ..> CommandSpecification : conforms to
+  ParameterSpecification ..> FrameworkEdition : value type for --edition
+  ParameterSpecification ..> BuildIntegration : value type for --build-integration
+  ParameterSpecification ..> BoardTarget : value type for --board
+  ParameterSpecification ..> IDEKind : value type for optional --ide
+  ParameterSpecification ..> SimulatorKind : value type for optional --simulator
+}
+
+package "technical contracts" as TechnicalContracts {
+  interface "CommandHandler[CommandT, ResultT]" as CommandHandler <<Protocol>> {
+    handle(command: CommandT) -> ResultT
+  }
+  interface "EventHandler[EventT]" as EventHandler <<Protocol>> {
+    handle(event: EventT) -> None
+  }
+}
+
+package "scaffolding" as Project {
+  class ProjectSpecification <<frozen dataclass>> {
+    project_name: ProjectName
+    edition: FrameworkEdition
+    framework_release: FrameworkRelease
+    build_integration: BuildIntegration
+    board: BoardTarget
+    device: DeviceSpecification
+    configurations: tuple[ComponentConfiguration, ...]
+    connectivity_id: ComponentId | None
+    ide: IDEKind | None
+    simulation: SimulatorRequest | None
+  }
+  class ProjectName <<frozen dataclass>> {
+    value: str
+  }
+  class SimulatorRequest <<frozen dataclass>> {
+    simulator: SimulatorKind
+  }
+  class ResolvedSimulationScenario <<boundary contract, frozen dataclass>> {
+    scenario_id: str
+  }
+  class SimulationScenarioMapping <<boundary contract, frozen dataclass>> {
+    scenario_id: str
+    framework_release: FrameworkRelease
+    component_ids: frozenset[ComponentId]
+    source: str
+    version: str
+    reference: str
+  }
+  class DeviceSpecification <<frozen dataclass>> {
+    sensor_ids: tuple[ComponentId, ...]
+    actuator_ids: tuple[ComponentId, ...]
+  }
+  class ComponentConfiguration <<frozen dataclass>> {
+    component_id: ComponentId
+    values: Mapping[str, object]
+  }
+  class CompatibilityEvidence <<boundary contract, frozen dataclass>> {
+    framework_edition: FrameworkEdition
+    framework_release: FrameworkRelease
+    board_id: BoardId
+    build_integration: BuildIntegration
+    component_ids: frozenset[ComponentId]
+    ide: IDEKind | None
+    source: str
+    version: str
+    reference: str
+  }
+  class ComponentSummary <<boundary contract, frozen dataclass>> {
+    id: ComponentId
+    kind: ComponentKind
+    framework_release: FrameworkRelease
+    generation_binding: ComponentGenerationBinding
+    evidence: MetadataReference
+    supported_editions: frozenset[FrameworkEdition]
+    supported_build_integrations: frozenset[BuildIntegration]
+    supported_board_ids: frozenset[BoardId]
+    dependencies: frozenset[ComponentId]
+    configuration_schema: Mapping[str, ConfigurationField]
+    resource_requirements: tuple[ResourceRequirement, ...]
+  }
+  class BoardProfile <<boundary contract, frozen dataclass>> {
+    id: BoardId
+    framework_release: FrameworkRelease
+    evidence: MetadataReference
+    build_target_ids: Mapping[BuildIntegration, str]
+    wokwi_board_id: str | None
+    simulation_scenarios: tuple[SimulationScenarioMapping, ...]
+  }
+  class ValidatedProjectSelection <<boundary contract, frozen dataclass>> {
+    project: ProjectSpecification
+    components: tuple[ComponentSummary, ...]
+    board_profile: BoardProfile
+    evidence: CompatibilityEvidence
+    simulation_scenario: ResolvedSimulationScenario | None
+    resource_assignments: tuple[ResolvedResourceAssignment, ...]
+  }
+  class ResolvedResourceAssignment <<frozen dataclass>> {
+    component_id: ComponentId
+    resource: str
+    value: str
+  }
+  class CompatibilityAccepted <<frozen dataclass>> {
+    selection: ValidatedProjectSelection
+  }
+  class CompatibilityRejected <<frozen dataclass>> {
+    violations: tuple[CompatibilityViolation, ...]
+  }
+  class CompatibilityResult <<type alias>> {
+    CompatibilityAccepted | CompatibilityRejected
+  }
+  class CompatibilityViolation <<frozen dataclass>> {
+    code: CompatibilityViolationCode
+    message: str
+    selection_paths: tuple[str, ...]
+  }
+  enum CompatibilityViolationCode <<StrEnum>> {
+    UNSUPPORTED_SELECTION
+    UNSUPPORTED_FRAMEWORK_RELEASE
+    UNKNOWN_COMPONENT
+    BOARD_PROFILE_NOT_FOUND
+    BUILD_TARGET_ID_NOT_CONFIGURED
+    UNSATISFIED_COMPONENT_DEPENDENCY
+    INVALID_COMPONENT_CONFIGURATION
+    RESOURCE_CONFLICT
+    UNVERIFIED_SIMULATION_SCENARIO
+    WOKWI_BOARD_ID_NOT_CONFIGURED
+  }
+  class CompatibilityPolicy <<domain service>> {
+    validate(project: ProjectSpecification, components: tuple[ComponentSummary, ...], board_profile: BoardProfile | None, evidence: CompatibilityEvidence | None) -> CompatibilityResult
+  }
+  interface CompatibilityRule <<candidate Protocol>> {
+    evaluate(project: ProjectSpecification, components: tuple[ComponentSummary, ...], board_profile: BoardProfile | None, evidence: CompatibilityEvidence | None) -> tuple[CompatibilityViolation, ...]
+  }
+  class ProjectGenerationPlan <<frozen dataclass>> {
+    files: tuple["ProjectFileSpecification", ...]
+    build_output_layout: BuildOutputLayout
+  }
+  class ProjectGenerationResult <<type alias>> {
+    ProjectGenerated | CompatibilityRejected | DestinationConflictRejected | ProjectGenerationFailed
+  }
+  class ProjectGenerated <<frozen dataclass>> {
+    written_paths: tuple[str, ...]
+  }
+  class DestinationConflictRejected <<frozen dataclass>> {
+    destination_conflicts: tuple[str, ...]
+  }
+  class ProjectGenerationFailed <<frozen dataclass>> {
+    diagnostic: ProjectGenerationDiagnostic
+  }
+  class ProjectWriteResult <<type alias>> {
+    ProjectWriteSucceeded | ProjectWriteFailed
+  }
+  class ProjectWriteSucceeded <<frozen dataclass>> {
+    written_paths: tuple[str, ...]
+  }
+  class ProjectWriteFailed <<frozen dataclass>> {
+    diagnostic: ProjectGenerationDiagnostic
+  }
+  class ProjectGenerationDiagnostic <<frozen dataclass>> {
+    stage: ProjectGenerationFailureStage
+    message: str
+    affected_paths: tuple[str, ...]
+    rollback_completed: bool | None
+  }
+  enum ProjectGenerationFailureStage <<StrEnum>> {
+    METADATA_LOADING
+    PLANNING
+    RENDERING
+    CONFLICT_CHECK
+    WRITING
+    ROLLBACK
+  }
+  class ProjectGenerationCoordinator <<application service>> {
+    generate(command: InitializeProjectCommand) -> ProjectGenerationResult
+  }
+  class ProjectLayoutPlanner <<domain service>> {
+    plan(selection: ValidatedProjectSelection) -> ProjectGenerationPlan
+    select_layout(integration: BuildIntegration) -> BuildProjectLayout
+  }
+  interface BuildProjectLayout <<Protocol>> {
+    plan(selection: ValidatedProjectSelection) -> ProjectGenerationPlan
+  }
+  class ArduinoSketchLayout {
+    plan(selection: ValidatedProjectSelection) -> ProjectGenerationPlan
+  }
+  class PlatformIOProjectLayout {
+    plan(selection: ValidatedProjectSelection) -> ProjectGenerationPlan
+  }
+  class CMakeProjectLayout <<future candidate>> {
+    plan(selection: ValidatedProjectSelection) -> ProjectGenerationPlan
+  }
+  class ESPIDFProjectLayout <<future candidate>> {
+    plan(selection: ValidatedProjectSelection) -> ProjectGenerationPlan
+  }
+  class ProjectFileSpecification <<frozen dataclass, artifact descriptor>> {
+    relative_path: str
+    template_id: str
+    kind: ProjectArtifactKind
+  }
+  enum ProjectArtifactKind <<StrEnum>> {
+    ARDUINO_PRIMARY_INO
+    ARDUINO_SKETCH_YAML
+    PLATFORMIO_INI
+    PLATFORMIO_CPP_ENTRY_POINT
+    BUILD_ENVIRONMENT_CONFIGURATION
+    CMAKE_LISTS
+    WOKWI_TOML
+    WOKWI_DIAGRAM_JSON
+  }
+  class BuildOutputLayout <<frozen dataclass>> {
+    firmware_path: str
+    debug_symbols_path: str | None
+  }
+  class ProjectRenderContext <<frozen dataclass>> {
+    selection: ValidatedProjectSelection
+    build_output_layout: BuildOutputLayout
+  }
+  class RenderedProjectFile <<frozen dataclass>> {
+    relative_path: str
+    content: str
+  }
+  class InitializeProjectCommand <<command, frozen dataclass>> {
+    project: ProjectSpecification
+    project_root: Path
+  }
+  class InitializeProjectCommandHandler <<command handler>> {
+    handle(command: InitializeProjectCommand) -> ProjectGenerationResult
+  }
+  class ProjectRequestMapper <<adapter>> {
+    map(request: CommandLineRequest, working_directory: Path) -> InitializeProjectCommand
+  }
+  interface FrameworkReleaseSource <<configuration contract, Protocol>> {
+    resolve_for_init(edition: FrameworkEdition) -> FrameworkRelease
+  }
+  interface ProjectDestinationResolver <<policy contract, Protocol>> {
+    resolve(project_name: ProjectName, working_directory: Path) -> Path
+  }
+  class PinnedFrameworkReleaseSource <<configuration adapter>> {
+    releases: Mapping[FrameworkEdition, FrameworkRelease]
+  }
+  class ProjectNameDestinationResolver <<policy>> {
+    resolve(project_name: ProjectName, working_directory: Path) -> Path
+  }
+  class JSONBoardProfileAdapter <<adapter>> {
+    find_by_id(board_id: BoardId, framework_release: FrameworkRelease) -> BoardProfile | None
+  }
+  class VersionedCompatibilityEvidenceAdapter <<adapter>> {
+    find_for_selection(framework_edition: FrameworkEdition, framework_release: FrameworkRelease, board_id: BoardId, build_integration: BuildIntegration, component_ids: frozenset[ComponentId], ide: IDEKind | None) -> CompatibilityEvidence | None
+  }
+  class ComponentCatalogReaderAdapter <<adapter>> {
+    find_by_ids(component_ids: tuple[ComponentId, ...], framework_release: FrameworkRelease) -> tuple[ComponentSummary, ...]
+  }
+  interface CompatibilityEvidenceReader <<boundary contract, Protocol>> {
+    find_for_selection(framework_edition: FrameworkEdition, framework_release: FrameworkRelease, board_id: BoardId, build_integration: BuildIntegration, component_ids: frozenset[ComponentId], ide: IDEKind | None) -> CompatibilityEvidence | None
+  }
+  interface ComponentCatalogReader <<boundary contract, Protocol>> {
+    find_by_ids(component_ids: tuple[ComponentId, ...], framework_release: FrameworkRelease) -> tuple[ComponentSummary, ...]
+  }
+  interface BoardProfileReader <<boundary contract, Protocol>> {
+    find_by_id(board_id: BoardId, framework_release: FrameworkRelease) -> BoardProfile | None
+  }
+  interface TemplateRenderer <<Protocol>> {
+    render(specification: ProjectFileSpecification, context: ProjectRenderContext) -> RenderedProjectFile
+  }
+  interface ProjectWriter <<Protocol>> {
+    check_conflicts(project_root: Path, files: Sequence[RenderedProjectFile]) -> tuple[str, ...] (raises OSError)
+    write(project_root: Path, files: Sequence[RenderedProjectFile]) -> ProjectWriteResult
+  }
+  class JinjaTemplateRenderer <<adapter>> {
+    render(specification: ProjectFileSpecification, context: ProjectRenderContext) -> RenderedProjectFile
+    render_component_fragment(binding: ComponentGenerationBinding, component: ComponentSummary, configuration: ComponentConfiguration | None) -> str
+  }
+  class FilesystemProjectWriter <<adapter>> {
+    check_conflicts(project_root: Path, files: Sequence[RenderedProjectFile]) -> tuple[str, ...] (raises OSError)
+    write(project_root: Path, files: Sequence[RenderedProjectFile]) -> ProjectWriteResult
+  }
+
+  ProjectSpecification *-- ProjectName
+  ProjectSpecification *-- BoardTarget
+  ProjectSpecification *-- DeviceSpecification
+  ProjectSpecification *-- "0..*" ComponentConfiguration
+  ProjectSpecification ..> FrameworkRelease : selects declared framework release
+  ComponentConfiguration ..> ComponentId
+  ProjectSpecification ..> SimulatorRequest : optional simulator request
+  ProjectSpecification ..> BuildIntegration
+  ProjectSpecification ..> IDEKind : optional editor selection
+  ValidatedProjectSelection *-- ProjectSpecification
+  ValidatedProjectSelection *-- "0..*" ComponentSummary
+  ValidatedProjectSelection *-- BoardProfile
+  ValidatedProjectSelection *-- CompatibilityEvidence
+  ValidatedProjectSelection ..> ResolvedSimulationScenario : optional verified scenario
+  CompatibilityResult ..> CompatibilityAccepted
+  CompatibilityResult ..> CompatibilityRejected
+  CompatibilityAccepted *-- ValidatedProjectSelection
+  CompatibilityRejected *-- "1..*" CompatibilityViolation
+  CompatibilityViolation ..> CompatibilityViolationCode
+  ProjectGenerationResult ..> ProjectGenerated
+  ProjectGenerationResult ..> CompatibilityRejected
+  ProjectGenerationResult ..> DestinationConflictRejected
+  ProjectGenerationResult ..> ProjectGenerationFailed
+  ProjectGenerationFailed *-- ProjectGenerationDiagnostic
+  ProjectWriteResult ..> ProjectWriteSucceeded
+  ProjectWriteResult ..> ProjectWriteFailed
+  ProjectWriteFailed *-- ProjectGenerationDiagnostic
+  ProjectGenerationDiagnostic ..> ProjectGenerationFailureStage
+  ProjectGenerationCoordinator ..> InitializeProjectCommand
+  InitializeProjectCommandHandler ..> InitializeProjectCommand
+  InitializeProjectCommandHandler ..> ProjectGenerationCoordinator : delegates generation
+  InitializeProjectCommandHandler ..> ProjectGenerationResult : handles command
+  ProjectGenerationCoordinator ..> ComponentCatalogReader : loads summaries for selected release; read errors map to METADATA_LOADING
+  ProjectGenerationCoordinator ..> BoardProfileReader : loads board profile for selected release; read errors map to METADATA_LOADING
+  ProjectGenerationCoordinator ..> CompatibilityEvidenceReader : loads versioned evidence for selected edition, release, board, integration, component set, and optional IDE; read errors map to METADATA_LOADING
+  ProjectGenerationCoordinator ..> CompatibilityPolicy : validates before planning
+  ProjectGenerationCoordinator ..> ProjectGenerationResult : reports outcome
+  ProjectGenerationCoordinator ..> ProjectGenerationFailed : reports operational failures
+  ProjectGenerationCoordinator ..> ProjectRenderContext : builds from accepted selection and plan
+  ProjectGenerationCoordinator ..> ProjectLayoutPlanner : plans accepted selection only
+  ProjectGenerationCoordinator ..> TemplateRenderer : renders planned files
+  ProjectGenerationCoordinator ..> ProjectWriter : checks conflicts, then writes batch
+  ProjectGenerationCoordinator ..> ProjectWriteResult : maps write outcome
+  ProjectGenerationPlan *-- "1..*" ProjectFileSpecification
+  ProjectLayoutPlanner ..> BuildIntegration : selects layout by build integration
+  ProjectLayoutPlanner ..> BuildProjectLayout : selects exactly one strategy
+  ProjectLayoutPlanner ..> ValidatedProjectSelection : plans accepted selection only
+  BuildProjectLayout ..> ProjectGenerationPlan : describes file set
+  ArduinoSketchLayout ..|> BuildProjectLayout
+  PlatformIOProjectLayout ..|> BuildProjectLayout
+  ProjectFileSpecification ..> ProjectArtifactKind
+  ArduinoSketchLayout ..> ProjectFileSpecification : describes sketch artifacts
+  PlatformIOProjectLayout ..> ProjectFileSpecification : describes manifest and source
+  CMakeProjectLayout ..> ProjectFileSpecification : candidate manifest
+  ESPIDFProjectLayout ..> ProjectFileSpecification : candidate ESP-IDF project artifacts
+  CompatibilityPolicy ..> ProjectSpecification : evaluates full request
+  CompatibilityPolicy ..> CompatibilityEvidence : validates selected IDE/build integration combination against versioned evidence
+  CompatibilityPolicy ..> IDEKind : validates optional IDE selection
+  CompatibilityPolicy ..> BuildIntegration : rejects inactive strategies with UNSUPPORTED_SELECTION
+  CompatibilityPolicy ..> ComponentSummary
+  CompatibilityPolicy ..> BoardProfile : requires selected integration target ID and Wokwi board ID when applicable
+  CompatibilityPolicy ..> CompatibilityEvidence : checks release and recorded support source
+  CompatibilityPolicy ..> ComponentConfiguration : validates schema and resolves resource assignments
+  CompatibilityPolicy ..> ConfigurationValueReference : resolves keys against the matching project configuration
+  CompatibilityPolicy ..> ResourceRequirement : resolves configuration-backed resource assignments before conflict checks
+  CompatibilityPolicy ..> ResolvedResourceAssignment : returns assignments used by resource-conflict validation
+  CompatibilityPolicy ..> ComponentSummary : checks declared dependencies against selected components
+  CompatibilityPolicy ..> CompatibilityResult : returns accepted selection or violations
+  CompatibilityPolicy ..> CompatibilityViolation
+  CompatibilityPolicy ..> SimulationScenarioMapping : matches selected board, release, and component set
+  CompatibilityPolicy ..> ResolvedSimulationScenario : resolves only a verified mapping
+  BoardProfile *-- "0..*" SimulationScenarioMapping
+  SimulationScenarioMapping ..> ComponentId : exact selected component set
+  ResolvedSimulationScenario ..> SimulationScenarioMapping : resolved from
+  BoardTarget ..> BoardProfile : resolves canonical board id
+  ProjectLayoutPlanner ..> ProjectGenerationPlan : selects required files
+  ProjectGenerationPlan *-- BuildOutputLayout
+  ProjectLayoutPlanner ..> ResolvedSimulationScenario : adds Wokwi artifacts only when verified
+  CompatibilityEvidenceReader ..> CompatibilityEvidence : returns evidence for exact edition, release, board, integration, and optional IDE
+  BoardProfileReader ..> BoardProfile : returns matching board and release mapping
+  TemplateRenderer ..> ProjectFileSpecification : renders with project data
+  TemplateRenderer ..> ProjectRenderContext : renders from validated selection and build outputs
+  TemplateRenderer ..> ComponentGenerationBinding : uses reviewed component template and API reference
+  TemplateRenderer ..> RenderedProjectFile : returns
+  ProjectRenderContext *-- ValidatedProjectSelection
+  ProjectRenderContext ..> BuildOutputLayout : WOKWI_TOML uses expected output paths
+  ProjectRenderContext ..> BoardProfile : WOKWI_DIAGRAM_JSON uses simulator board id
+  ProjectRenderContext ..> DeviceSpecification : WOKWI_DIAGRAM_JSON uses selected components
+  ProjectRenderContext ..> ResolvedSimulationScenario : WOKWI_DIAGRAM_JSON uses verified scenario
+  ProjectWriter ..> RenderedProjectFile : checks conflicts and writes batch
+  ProjectWriter ..> ProjectWriteResult : returns success or diagnostic and rollback state
+  ComponentSummary ..> ConfigurationField
+  ComponentSummary ..> ResourceRequirement
+  ComponentSummary ..> ComponentGenerationBinding
+  ComponentSummary ..> ComponentId : declares required dependencies
+  BuildIntegration ..> BuildOutputLayout : defines output convention
+  ComponentCatalogReader ..> ComponentSummary : returns verified summaries matching IDs and release, including dependencies
+}
+
+package "catalog" as Catalog {
+  class ComponentDefinition <<entity, frozen dataclass>> {
+    id: ComponentId
+    name: str
+    kind: ComponentKind
+    framework_release: FrameworkRelease
+    generation_binding: ComponentGenerationBinding
+    evidence: MetadataReference
+    supported_editions: frozenset[FrameworkEdition]
+    supported_build_integrations: frozenset[BuildIntegration]
+    supported_board_ids: frozenset[BoardId]
+    dependencies: frozenset[ComponentId]
+    configuration_schema: Mapping[str, ConfigurationField]
+    resource_requirements: tuple[ResourceRequirement, ...]
+  }
+  class ConfigurationField <<frozen dataclass>> {
+    value_type: type[object]
+    required: bool
+    default_value: object | None
+  }
+  class ResourceRequirement <<frozen dataclass>> {
+    resource: str
+    value: str | ConfigurationValueReference
+  }
+  class ConfigurationValueReference <<frozen dataclass>> {
+    key: str
+  }
+  enum ComponentKind <<StrEnum>> {
+    SENSOR
+    ACTUATOR
+    CONNECTIVITY
+  }
+  class CatalogListCommand <<empty command, frozen dataclass>>
+  class CatalogResult <<frozen dataclass>> {
+    components: tuple[ComponentDefinition, ...]
+  }
+  class CatalogListCommandHandler <<application command handler>> {
+    handle(command: CatalogListCommand) -> CatalogResult
+  }
+  interface ComponentCatalogSource <<boundary contract, Protocol>> {
+    list_supported() -> tuple[ComponentDefinition, ...]
+  }
+  interface ComponentDefinitionReader <<boundary contract, Protocol>> {
+    find_by_ids(component_ids: tuple[ComponentId, ...], framework_release: FrameworkRelease) -> tuple[ComponentDefinition, ...]
+  }
+  class JSONCatalogAdapter <<adapter>> {
+    list_supported() -> tuple[ComponentDefinition, ...]
+    find_by_ids(component_ids: tuple[ComponentId, ...], framework_release: FrameworkRelease) -> tuple[ComponentDefinition, ...]
+  }
+
+  ComponentDefinition ..> ComponentKind
+  ComponentDefinition ..> ComponentGenerationBinding
+  ComponentDefinition ..> ComponentId : declares required dependencies
+  ComponentDefinition ..> ConfigurationField
+  ComponentDefinition ..> ResourceRequirement
+  ResourceRequirement ..> ConfigurationValueReference : names a project configuration key to bind
+  CatalogResult *-- "0..*" ComponentDefinition
+  CatalogListCommandHandler ..> CatalogListCommand
+  CatalogListCommandHandler ..> CatalogResult
+  CatalogListCommandHandler ..> ComponentCatalogSource
+  ComponentCatalogSource ..> ComponentDefinition
+  JSONCatalogAdapter ..|> ComponentCatalogSource
+  ComponentDefinitionReader ..> ComponentDefinition : returns definitions matching requested IDs and exact release
+  JSONCatalogAdapter ..|> ComponentDefinitionReader
+  ComponentDefinition ..> MetadataReference
+}
+
+package "diagnostics" {
+  class DoctorCommand <<command, frozen dataclass>> {
+    project_root: Path | None
+  }
+  class DoctorResult <<frozen dataclass>> {
+    diagnostics: tuple[EnvironmentDiagnostic, ...]
+  }
+  class ProjectManifest <<frozen dataclass>> {
+    framework_edition: FrameworkEdition | None
+    framework_release: FrameworkRelease | None
+    ecosystem_train: EcosystemTrainVersion | None
+    build_integration: BuildIntegration | None
+    board_id: BoardId | None
+    simulator: SimulatorKind | None
+  }
+  class ProjectManifestFound <<frozen dataclass>> {
+    manifest: ProjectManifest
+  }
+  class ProjectManifestMissing <<empty result variant, frozen dataclass>>
+  class ProjectManifestInvalid <<frozen dataclass>> {
+    diagnostics: tuple[EnvironmentDiagnostic, ...]
+    parsed_ecosystem_train: EcosystemTrainVersion | None
+  }
+  class ProjectManifestReadFailed <<frozen dataclass>> {
+    diagnostic: EnvironmentDiagnostic
+  }
+  class ProjectManifestReadResult <<type alias>> {
+    ProjectManifestFound | ProjectManifestMissing | ProjectManifestInvalid | ProjectManifestReadFailed
+  }
+  class DoctorCheckPlan <<frozen dataclass>> {
+    target_independent_checks: tuple[DoctorCheckId, ...]
+    required_checks: tuple[DoctorCheckId, ...]
+    optional_checks: tuple[DoctorCheckId, ...]
+    irrelevant_checks: tuple[DoctorCheckId, ...]
+    target_diagnostics: tuple[EnvironmentDiagnostic, ...]
+  }
+  enum DoctorCheckId <<StrEnum>> {
+    PROJECT_MANIFEST
+    TARGET_SELECTION
+    ARDUINO_CLI
+    PLATFORMIO_CLI
+    ESP_IDF_CLI
+    WOKWI_CLI
+    ECOSYSTEM_TRAIN
+  }
+  enum DiagnosticRequirement <<StrEnum>> {
+    REQUIRED
+    OPTIONAL
+    INFORMATIONAL
+  }
+  class DoctorCheckSelector <<domain service>> {
+    select(manifest_result: ProjectManifestReadResult) -> DoctorCheckPlan
+  }
+  class DoctorCommandHandler <<application command handler>> {
+    handle(command: DoctorCommand) -> DoctorResult
+    collect_check_diagnostics(plan: DoctorCheckPlan) -> tuple[EnvironmentDiagnostic, ...]
+  }
+  class ProcessEnvironmentProbe <<adapter>> {
+    inspect(check: DoctorCheckId) -> EnvironmentDiagnostic
+  }
+  class FilesystemManifestReader <<adapter>> {
+    read(project_root: Path) -> ProjectManifestReadResult
+  }
+  class VersionedTrainCompatibilityAdapter <<adapter>> {
+    check(train_version: EcosystemTrainVersion) -> EnvironmentDiagnostic
+  }
+  class EnvironmentDiagnostic <<frozen dataclass>> {
+    check: DoctorCheckId
+    requirement: DiagnosticRequirement
+    status: DiagnosticStatus
+    message: str
+  }
+  enum DiagnosticStatus <<StrEnum>> {
+    PASS
+    FAIL
+    UNAVAILABLE
+  }
+  interface EnvironmentProbe <<Protocol>> {
+    inspect(check: DoctorCheckId) -> EnvironmentDiagnostic
+  }
+  interface ProjectManifestReader <<Protocol>> {
+    read(project_root: Path) -> ProjectManifestReadResult
+  }
+  interface TrainCompatibilitySource <<Protocol>> {
+    check(train_version: EcosystemTrainVersion) -> EnvironmentDiagnostic
+  }
+
+  DoctorCommandHandler ..> DoctorCheckSelector : selects checks for declared target
+  DoctorCommandHandler ..> ProjectManifestReadResult : distinguishes found, missing, and invalid manifests
+  ProjectManifestReadResult ..> ProjectManifestFound
+  ProjectManifestReadResult ..> ProjectManifestMissing
+  ProjectManifestReadResult ..> ProjectManifestInvalid
+  ProjectManifestReadResult ..> ProjectManifestReadFailed
+  ProjectManifestFound *-- ProjectManifest
+  ProjectManifestInvalid *-- "1..*" EnvironmentDiagnostic : PROJECT_MANIFEST / REQUIRED
+  ProjectManifestReadFailed *-- EnvironmentDiagnostic : PROJECT_MANIFEST / REQUIRED / UNAVAILABLE
+  ProjectManifestInvalid ..> EcosystemTrainVersion : preserves independently parsed train value
+  DoctorCheckSelector ..> ProjectManifestReadResult : routes found, missing, and invalid outcomes
+  DoctorCheckSelector ..> ProjectManifest : classifies checks by integration, board, and simulator
+  DoctorCheckSelector ..> SimulatorKind : selects Wokwi CLI check when Wokwi is declared
+  DoctorCheckSelector ..> DoctorCheckPlan
+  DoctorCheckPlan ..> DoctorCheckId
+  DoctorCheckPlan ..> EnvironmentDiagnostic : missing manifest is REQUIRED TARGET_SELECTION / FAIL
+  DoctorCommandHandler ..> EnvironmentProbe : synchronously inspects each planned applicable tool check
+  DoctorCommandHandler ..> ProjectManifestReader
+  DoctorCommandHandler ..> TrainCompatibilitySource
+  DoctorCommandHandler ..> EnvironmentDiagnostic : aggregates manifest, target, train, and check diagnostics
+  DoctorCommandHandler ..> DoctorCheckPlan : includes target diagnostics in result
+  DoctorCommandHandler ..> ProjectManifest : reads declared target
+  DoctorCommandHandler ..> EcosystemTrainVersion : checks parsed train value separately from manifest validity and framework release
+  ProjectManifest ..> EcosystemTrainVersion : optional declared train version
+  ProjectManifest ..> FrameworkEdition : optional declared framework edition
+  DoctorResult *-- "0..*" EnvironmentDiagnostic
+  EnvironmentDiagnostic ..> DiagnosticStatus
+  EnvironmentDiagnostic ..> DiagnosticRequirement
+  EnvironmentDiagnostic ..> DoctorCheckId
+  DoctorCommandHandler ..> DoctorCommand
+  DoctorCommandHandler ..> DoctorResult
+}
+
+package "guidance" {
+  class SyncAgentGuidanceCommand <<command, frozen dataclass>> {
+    scope: str
+    destination: Path
+    project_root: Path
+  }
+  class GuidanceSyncResult <<type alias>> {
+    GuidanceApplied | GuidanceNoChanges | GuidanceUnavailable | GuidanceConflicted | GuidanceFailed
+  }
+  class GuidancePackFound <<frozen dataclass>> {
+    pack: GuidancePack
+  }
+  class GuidancePackNotFound <<empty result variant, frozen dataclass>>
+  class GuidancePackAmbiguous <<frozen dataclass>> {
+    candidates: tuple[GuidancePack, ...]
+  }
+  class GuidancePackLookupFailed <<frozen dataclass>> {
+    diagnostic: GuidanceSyncDiagnostic
+  }
+  class GuidancePackLookupResult <<type alias>> {
+    GuidancePackFound | GuidancePackNotFound | GuidancePackAmbiguous | GuidancePackLookupFailed
+  }
+  class GuidanceApplied <<frozen dataclass>> {
+    source: str
+    version: str
+    applied_paths: tuple[str, ...]
+  }
+  class GuidanceNoChanges <<frozen dataclass>> {
+    source: str
+    version: str
+  }
+  class GuidanceUnavailable <<frozen dataclass>> {
+    reason: GuidanceUnavailableReason
+  }
+  class GuidanceConflicted <<frozen dataclass>> {
+    source: str
+    version: str
+    applied_paths: tuple[str, ...]
+    conflicts: tuple[str, ...]
+  }
+  class GuidanceFailed <<frozen dataclass>> {
+    diagnostic: GuidanceSyncDiagnostic
+  }
+  enum GuidanceUnavailableReason <<StrEnum>> {
+    NO_COMPATIBLE_PACK
+  }
+  class GuidanceSyncDiagnostic <<frozen dataclass>> {
+    stage: GuidanceFailureStage
+    message: str
+    affected_paths: tuple[str, ...]
+  }
+  enum GuidanceFailureStage <<StrEnum>> {
+    PACK_LOOKUP
+    STATE_READ
+    PLANNING
+    WRITING
+  }
+  class SyncAgentGuidanceCommandHandler <<application command handler>> {
+    handle(command: SyncAgentGuidanceCommand) -> GuidanceSyncResult
+    resolve_framework_selection(manifest_result: ProjectManifestReadResult) -> tuple[FrameworkEdition | None, FrameworkRelease | None]
+  }
+  class VersionedGuidancePackSource <<adapter>> {
+    find_compatible(scope: str, framework_edition: FrameworkEdition | None, framework_release: FrameworkRelease | None) -> GuidancePackLookupResult
+  }
+  class SafeGuidanceTargetWriter <<adapter>> {
+    apply(plan: SyncPlan) -> GuidanceWriteResult
+  }
+  class FilesystemGuidanceStateReader <<adapter>> {
+    inspect(destination: Path, target_paths: tuple[str, ...]) -> GuidanceTargetStateReadResult
+  }
+  class GuidancePack <<entity>> {
+    scope: str
+    source: str
+    version: str
+    framework_edition: FrameworkEdition | None
+    framework_release: FrameworkRelease | None
+    files: tuple[GuidancePackFile, ...]
+  }
+  class GuidancePackFile <<frozen dataclass>> {
+    relative_path: str
+    content: str
+  }
+  class SyncPlan <<value object>> {
+    operations: tuple[GuidanceFileOperation, ...]
+    conflicts: tuple[str, ...]
+    managed_hashes_after: Mapping[str, str]
+  }
+  class GuidanceFileOperation <<frozen dataclass>> {
+    target_path: str
+    content: str
+    expected_existing_hash: str | None
+  }
+  class GuidanceTargetState <<frozen dataclass>> {
+    existing_hashes: Mapping[str, str]
+    managed_hashes: Mapping[str, str]
+  }
+  class GuidanceTargetStateReadResult <<type alias>> {
+    GuidanceTargetState | GuidanceTargetStateReadFailed
+  }
+  class GuidanceTargetStateReadFailed <<frozen dataclass>> {
+    diagnostic: GuidanceSyncDiagnostic
+  }
+  class GuidanceWriteResult <<type alias>> {
+    GuidanceWriteSucceeded | GuidanceWriteFailed
+  }
+  class GuidanceWriteSucceeded <<frozen dataclass>> {
+    applied_paths: tuple[str, ...]
+    conflicts: tuple[str, ...]
+  }
+  class GuidanceWriteFailed <<frozen dataclass>> {
+    diagnostic: GuidanceSyncDiagnostic
+    applied_paths: tuple[str, ...]
+  }
+  class GuidanceSyncPolicy <<domain service>> {
+    plan(pack: GuidancePack, destination: Path, state: GuidanceTargetState) -> SyncPlan
+  }
+  interface GuidancePackSource <<Protocol>> {
+    find_compatible(scope: str, framework_edition: FrameworkEdition | None, framework_release: FrameworkRelease | None) -> GuidancePackLookupResult
+  }
+  interface GuidanceTargetWriter <<Protocol>> {
+    apply(plan: SyncPlan) -> GuidanceWriteResult
+  }
+  interface GuidanceTargetStateReader <<Protocol>> {
+    inspect(destination: Path, target_paths: tuple[str, ...]) -> GuidanceTargetStateReadResult
+  }
+
+  SyncAgentGuidanceCommandHandler ..> GuidancePackSource
+  SyncAgentGuidanceCommandHandler ..> ProjectManifestReader : reads the project selection at project_root
+  SyncAgentGuidanceCommandHandler ..> ProjectManifestReadResult : resolves edition and release for pack lookup
+  SyncAgentGuidanceCommandHandler ..> GuidancePackLookupResult : maps found, not-found, ambiguous, and failed lookup outcomes
+  SyncAgentGuidanceCommandHandler ..> GuidanceTargetStateReadResult : maps failed reads to GuidanceFailed before planning
+  SyncAgentGuidanceCommandHandler ..> GuidanceSyncPolicy
+  SyncAgentGuidanceCommandHandler ..> GuidanceTargetWriter
+  SyncAgentGuidanceCommandHandler ..> GuidanceTargetStateReader
+  SyncAgentGuidanceCommandHandler ..> GuidanceWriteFailed : copies applied_paths into diagnostic.affected_paths
+  GuidanceSyncPolicy ..> GuidancePack
+  GuidanceSyncPolicy ..> SyncPlan
+  GuidanceSyncPolicy ..> GuidanceTargetState : plans safe creates, updates, and conflicts
+  GuidanceSyncPolicy ..> GuidanceFileOperation : resolves destination paths and copies pack content
+  GuidancePack *-- "1..*" GuidancePackFile
+  SyncPlan *-- "0..*" GuidanceFileOperation
+  GuidanceSyncResult ..> GuidanceApplied
+  GuidanceSyncResult ..> GuidanceNoChanges
+  GuidanceSyncResult ..> GuidanceUnavailable
+  GuidanceSyncResult ..> GuidanceConflicted
+  GuidanceSyncResult ..> GuidanceFailed
+  GuidancePackLookupResult ..> GuidancePackFound
+  GuidancePackLookupResult ..> GuidancePackNotFound
+  GuidancePackLookupResult ..> GuidancePackAmbiguous
+  GuidancePackLookupResult ..> GuidancePackLookupFailed
+  GuidanceTargetStateReadResult ..> GuidanceTargetState
+  GuidanceTargetStateReadResult ..> GuidanceTargetStateReadFailed
+  GuidancePackFound *-- GuidancePack
+  GuidancePackAmbiguous *-- "2..*" GuidancePack : tied most-specific candidates
+  GuidancePackLookupFailed *-- GuidanceSyncDiagnostic
+  GuidanceTargetStateReadFailed *-- GuidanceSyncDiagnostic
+  GuidanceWriteResult ..> GuidanceWriteSucceeded
+  GuidanceWriteResult ..> GuidanceWriteFailed
+  GuidanceFailed *-- GuidanceSyncDiagnostic
+  GuidanceWriteFailed *-- GuidanceSyncDiagnostic
+  GuidanceUnavailable ..> GuidanceUnavailableReason
+  GuidanceSyncDiagnostic ..> GuidanceFailureStage
+  SyncAgentGuidanceCommandHandler ..> SyncAgentGuidanceCommand
+  SyncAgentGuidanceCommandHandler ..> GuidanceSyncResult
+  GuidanceTargetWriter ..> GuidanceWriteResult
+  GuidanceTargetStateReader ..> GuidanceTargetStateReadResult
+  GuidancePackSource ..> GuidancePackLookupResult
+  SyncAgentGuidanceCommandHandler ..> GuidancePackSource : selects a pack matching requested scope, edition, and release
+  SyncAgentGuidanceCommandHandler ..> GuidanceWriteResult : reports applied paths and preserved conflicts
+}
+
+package "documentation" {
+  class ShowDocumentationCommand <<command, frozen dataclass>> {
+    open_browser: bool
+  }
+  class DocumentationResult <<frozen dataclass>> {
+    url: DocumentationURL
+    browser_opened: bool
+  }
+  class ShowDocumentationCommandHandler <<application command handler>> {
+    canonical_url: DocumentationURL
+    handle(command: ShowDocumentationCommand) -> DocumentationResult
+  }
+  class SystemBrowserLauncher <<adapter>> {
+    open(url: DocumentationURL) -> bool
+  }
+  class DocumentationURL <<value object>> {
+    value: str
+  }
+  interface BrowserLauncher <<Protocol>> {
+    open(url: DocumentationURL) -> bool
+  }
+
+  ShowDocumentationCommandHandler ..> DocumentationURL
+  ShowDocumentationCommandHandler ..> BrowserLauncher
+  DocumentationResult *-- DocumentationURL
+  ShowDocumentationCommandHandler ..> ShowDocumentationCommand
+  ShowDocumentationCommandHandler ..> DocumentationResult
+}
+
+package "cli" {
+  class TyperCommandAdapter <<inbound adapter>> {
+    execute(request: CommandLineRequest) -> CLIExecutionResult
+  }
+  class JSONResultSerializer <<adapter>> {
+    serialize(envelope: CLIJSONEnvelope) -> str
+  }
+  class CLIJSONEnvelope <<frozen dataclass>> {
+    schema_version: int
+    command: str
+    result: CLICommandResult
+  }
+  class CLICommandResult <<type alias>> {
+    ProjectGenerationResult | CatalogResult | DoctorResult | GuidanceSyncResult | DocumentationResult
+  }
+  class CLIExecutionResult <<frozen dataclass>> {
+    exit_code: int
+    stdout: str
+    stderr: str
+  }
+  class TypedCLICommand <<type alias>> {
+    InitializeProjectCommand | CatalogListCommand | DoctorCommand | SyncAgentGuidanceCommand | ShowDocumentationCommand
+  }
+  class CLICommandRequestMapper <<application mapper>> {
+    map(request: CommandLineRequest, working_directory: Path) -> TypedCLICommand
+  }
+  class CLIExitStatusPolicy <<application policy>> {
+    exit_code(result: CLICommandResult) -> int
+  }
+}
+
+TyperCommandAdapter ..> CLIExecutionResult : returns terminal streams and process status
+TyperCommandAdapter ..> CLIExitStatusPolicy : maps every typed outcome to a process status
+CLIExecutionResult ..> CLICommandResult : formatted from
+TyperCommandAdapter ..> CommandSpecification : defines command syntax
+TyperCommandAdapter ..> CommandLineRequest : parses raw values
+TyperCommandAdapter ..> CLICommandRequestMapper : maps parsed input to a typed command
+TyperCommandAdapter ..> Path : supplies current working directory for request mapping
+ProjectRequestMapper ..> CommandLineRequest : maps --edition and other supplied values
+ProjectRequestMapper ..> FrameworkReleaseSource : resolves the configured release for the selected edition
+ProjectRequestMapper ..> ProjectDestinationResolver : resolves <working-directory>/<project-name>
+ProjectRequestMapper ..> Path : receives the CLI working directory
+ProjectRequestMapper ..> FrameworkEdition : creates typed edition selection
+ProjectRequestMapper ..> FrameworkRelease : includes resolved release in project specification
+ProjectRequestMapper ..> InitializeProjectCommand : maps to typed command
+TyperCommandAdapter ..> CommandHandler : dispatches to handler for command type
+CLICommandRequestMapper ..> CommandLineRequest
+CLICommandRequestMapper ..> TypedCLICommand
+CLICommandRequestMapper ..> ProjectRequestMapper : delegates initialization mapping
+CLICommandRequestMapper ..> SyncAgentGuidanceCommand : maps scope and destination; uses working_directory as project_root
+CLICommandRequestMapper ..> ShowDocumentationCommand : disables browser launch for JSON requests
+InitializeProjectCommandHandler ..|> CommandHandler
+CatalogListCommandHandler ..|> CommandHandler
+DoctorCommandHandler ..|> CommandHandler
+SyncAgentGuidanceCommandHandler ..|> CommandHandler
+ShowDocumentationCommandHandler ..|> CommandHandler
+TyperCommandAdapter ..> ProjectGenerationResult : maps failure variants to non-zero exit status
+TyperCommandAdapter ..> CLICommandResult : formats typed results
+TyperCommandAdapter ..> InitializeProjectCommandHandler : dispatches InitializeProjectCommand
+TyperCommandAdapter ..> CatalogListCommandHandler : dispatches CatalogListCommand
+TyperCommandAdapter ..> DoctorCommandHandler : dispatches DoctorCommand
+TyperCommandAdapter ..> SyncAgentGuidanceCommandHandler : dispatches SyncAgentGuidanceCommand
+TyperCommandAdapter ..> ShowDocumentationCommandHandler : dispatches ShowDocumentationCommand
+TyperCommandAdapter ..> JSONResultSerializer : serializes only when request.json_requested
+JSONResultSerializer ..> CLICommandResult
+JSONResultSerializer ..> CLIJSONEnvelope
+CLICommandResult ..> ProjectGenerationResult
+CLICommandResult ..> CatalogResult
+CLICommandResult ..> DoctorResult
+CLICommandResult ..> GuidanceSyncResult
+CLICommandResult ..> DocumentationResult
+PinnedFrameworkReleaseSource ..|> FrameworkReleaseSource
+ProjectNameDestinationResolver ..|> ProjectDestinationResolver
+JSONBoardProfileAdapter ..|> BoardProfileReader
+VersionedCompatibilityEvidenceAdapter ..|> CompatibilityEvidenceReader
+ComponentCatalogReaderAdapter ..|> ComponentCatalogReader
+ComponentCatalogReaderAdapter ..> ComponentDefinitionReader : reads requested IDs and exact release
+ComponentCatalogReaderAdapter ..> ComponentSummary : maps matching definitions to project-facing summaries
+JinjaTemplateRenderer ..|> TemplateRenderer
+JinjaTemplateRenderer ..> ComponentGenerationBinding : renders component template fragments inside artifact templates
+FilesystemProjectWriter ..|> ProjectWriter
+ProcessEnvironmentProbe ..|> EnvironmentProbe
+FilesystemManifestReader ..|> ProjectManifestReader
+VersionedTrainCompatibilityAdapter ..|> TrainCompatibilitySource
+VersionedGuidancePackSource ..|> GuidancePackSource
+SafeGuidanceTargetWriter ..|> GuidanceTargetWriter
+FilesystemGuidanceStateReader ..|> GuidanceTargetStateReader
+SystemBrowserLauncher ..|> BrowserLauncher
+
+Project ..> Catalog : query through an explicit boundary contract
+Project ..> Shared : uses provisionally grouped value types
+Catalog ..> Shared : uses provisionally grouped value types
+
+note bottom
+  Planned target architecture only: names, context boundaries, aggregates, and relationships
+  must be refined against accepted stories and verified framework interfaces.
+  ProjectSpecification is an immutable request value; no aggregate-root boundary is
+  asserted, and CompatibilityPolicy owns cross-selection validation.
+  ComponentCatalogSource lists all catalog definitions for the catalog CLI command;
+  ComponentDefinitionReader is the targeted ID/release read contract used by project
+  validation. ComponentCatalogReaderAdapter maps those matching definitions into the
+  project-facing ComponentSummary model without depending on the catalog command handler.
+  No aggregate root or catalog persistence repository is asserted. Shared value-type
+  placement also remains provisional until concrete invariants or coordination needs justify it.
+  Simulator requests are distinct from verified scenarios resolved from compatibility metadata.
+  DeviceSpecification keeps the framework's Device, Sensor, and Actuator vocabulary
+  explicit; connectivity remains a separate integration selection.
+  Build integration, board target, IDE, and simulator are independent selections.
+  An optional IDE is an additional compatibility dimension: evidence covers the selected
+  IDE (or no IDE) with the build integration, but an IDE cannot make an unsupported
+  edition/build/board selection valid. IDE selection never changes the build layout.
+  An Arduino sketch is a folder layout with a matching primary .ino file; PlatformIO
+  uses a project manifest and separate C++ entry point; these are different source
+  layouts. CMakeProjectLayout and CMAKE_LISTS are future candidates only, not active
+  Phase 1 layout strategies; generic native CMake requests are rejected with
+  UNSUPPORTED_SELECTION before planning. ESPIDFProjectLayout is a separate future
+  candidate for upstream native ESP-IDF component work. That work remains in development
+  and establishes neither released framework support nor a validated miot integration.
+  Until that layout is activated,
+  CompatibilityPolicy rejects ESP_IDF with UNSUPPORTED_SELECTION before planning,
+  even if compatibility evidence is present. ESP-IDF's CMake-based workflow is not
+  generic CMake. CLion can open a PlatformIO project without separate IDE metadata;
+  CMakeLists.txt defines build configuration, while CMakeFiles/ is generated build
+  state, not input.
+  Wokwi run configuration references expected build outputs; its circuit diagram is
+  a separate artifact. WOKWI_TOML rendering consumes BuildOutputLayout, while
+  WOKWI_DIAGRAM_JSON rendering consumes the validated board, device/component, and
+  verified scenario data; both artifacts are emitted only for a verified scenario.
+  The selected simulator does not define a scenario; release-specific mappings on
+  BoardProfile resolve an exact board and selected-component set to a verified scenario.
+  Within one BoardProfile, (framework_release, component_ids) is a unique mapping key;
+  duplicate keys are invalid metadata rejected during METADATA_LOADING, never resolved
+  by tuple order. Each mapping records its source, version, and reference; no match rejects
+  a requested Wokwi overlay. VersionedCompatibilityEvidenceAdapter supplies evidence for
+  the declared edition, release, exact board, build integration, and optional IDE selection; its
+  reference identifies the bundle covering that combination. Absent evidence rejects the
+  selection, while reader failures are operational metadata-loading failures.
+  The declared FrameworkEdition and FrameworkRelease, board profile, component summaries,
+  and versioned CompatibilityEvidence must agree before the selection is accepted. A
+  missing BoardProfile is a compatibility rejection with BOARD_PROFILE_NOT_FOUND, not an
+  operational failure. Operational errors while reading catalog summaries, board profiles,
+  or compatibility evidence become ProjectGenerationFailed at METADATA_LOADING; absent
+  metadata remains a typed compatibility violation. Component configuration values are
+  checked against catalog schemas, declared dependencies, and resource requirements before
+  they reach planning or rendering. A ResourceRequirement value is either fixed metadata
+  or a ConfigurationValueReference resolved from the matching component's configuration;
+  missing or invalid referenced values are rejected, and resolved assignments participate
+  in resource-conflict checks before planning. These hardware-resource conflicts are
+  distinct from ProjectWriter destination-path collisions.
+  Each requested component ID resolves to exactly one summary for the selected release;
+  missing IDs produce UNKNOWN_COMPONENT. Sensor, actuator, and connectivity selections
+  must match their declared ComponentKind and be unique; a dependency must be present in
+  the selected component set for the same release and is never auto-selected. There is at
+  most one configuration per selected component; only schema keys are accepted, required
+  fields must be supplied or have defaults, and values are runtime-validated by field type.
+  Each release-scoped ComponentDefinition includes a ComponentGenerationBinding with a
+  reviewed component template ID and framework API reference; ComponentCatalogReaderAdapter
+  projects that binding into ComponentSummary, and TemplateRenderer uses it from the
+  validated selection. The binding and template identify only APIs supported by the referenced
+  evidence; generated symbols are not inferred from display names or invented.
+  ProjectFileSpecification.template_id selects the complete artifact template for one output
+  file. ComponentGenerationBinding.component_template_id selects a component-specific fragment
+  that JinjaTemplateRenderer includes while rendering an artifact; it does not select a
+  separate generated file. The renderer expands the applicable fragments from the validated
+  component summaries and their configurations as part of the artifact render.
+  CompatibilityResult is either CompatibilityAccepted with a validated selection or
+  CompatibilityRejected with one or more violations. Generation results are distinct
+  success, compatibility rejection, destination-conflict rejection, or operational
+  failure variants; rejection variants require at least one violation/conflict. The
+  coordinator validates, plans, renders, checks all conflicts, then writes; rejected
+  requests produce no output. A non-empty conflict-check result becomes
+  DestinationConflictRejected; filesystem inspection errors raise OSError and are
+  mapped to ProjectGenerationFailed at CONFLICT_CHECK. The writer preserves user-owned
+  files, stages the batch,
+  and returns a typed success or failure including rollback completion and affected
+  paths. A failed rollback can leave partial output; the failure result makes that
+  state explicit rather than promising rollback always succeeds. rollback_completed is
+  true for a completed restore, false when rollback leaves partial state, and None when
+  no destination mutation began. The CLI maps failed outcomes to a non-zero exit status.
+  CompatibilityPolicy performs validation directly. CompatibilityRule is an unconnected
+  candidate protocol; compose independent rules and aggregate their violations only when
+  separately evolving rule sets or evidence sources justify that seam.
+  The layout planner chooses one strategy from BuildIntegration; IDE choice does not
+  select or redefine the build layout.
+  Build settings remain in the integration manifest unless a supported workflow calls
+  for a separate profile file; generated settings must not be duplicated.
+  BoardProfile maps canonical board identifiers to integration-specific target IDs and
+  an optional simulator board ID, keeping tool-specific naming out of CLI selections.
+  Before accepting a selection, CompatibilityPolicy requires a build_target_ids entry
+  for the selected BuildIntegration; a missing entry is rejected with
+  BUILD_TARGET_ID_NOT_CONFIGURED before planning.
+  When Wokwi is requested, accepting a verified scenario also requires a configured
+  wokwi_board_id; otherwise CompatibilityPolicy rejects the request with
+  WOKWI_BOARD_ID_NOT_CONFIGURED, so diagram rendering cannot lack its simulator board.
+  ComponentKind preserves sensor, actuator, and connectivity roles without empty
+  subtypes; introduce component subtypes only for distinct behavior or invariants.
+  ProjectFileSpecification describes an artifact by kind, path, and template; keep
+  TemplateRenderer as the rendering seam and add artifact subclasses only for
+  artifact-specific behavior or enforceable invariants. The generation plan lists
+  file specifications; rendering produces content, and the writer handles only
+  rendered files. Planned relative paths are normalized, remain under project_root, and
+  are unique; path validation failures stop before writing. Every plan contains the
+  selected integration's BuildOutputLayout;
+  WOKWI_TOML consumes it only when a verified Wokwi scenario is selected. Wokwi does
+  not compile firmware.
+  CommandHandler[CommandT, ResultT] and EventHandler[EventT] are generic technical
+  Protocol contracts in the technical-contracts group, outside the bounded contexts;
+  concrete command handlers are shown for the modeled CLI commands, while no event
+  workflow is implied. ProjectRequestMapper maps --edition and other command values,
+  resolves the exact framework release through FrameworkReleaseSource, and resolves the
+  destination from the current working directory and project name. ProjectName is a
+  non-empty single path segment; the resolver rejects separators and dot-segments. The
+  release source has an explicit version for each offered edition; absence is a
+  configuration error, never an implicit latest-release choice or an undocumented CLI option.
+  Parse, mapping, and configuration errors are returned by the CLI with non-zero status
+  before handler dispatch.
+  ProjectManifestReader distinguishes found, missing, invalid, and unreadable manifests;
+  generated manifests persist both framework_edition and framework_release from the
+  validated selection; optional fields in ProjectManifest allow doctor to represent
+  incomplete or invalid files without deriving one dimension from the other.
+  invalid manifests carry one or more REQUIRED PROJECT_MANIFEST diagnostics with FAIL
+  status. Filesystem I/O or permission errors produce ProjectManifestReadFailed with a
+  REQUIRED PROJECT_MANIFEST/UNAVAILABLE diagnostic. Thus either invalid or unreadable
+  manifest makes the doctor exit non-zero.
+  DoctorCommandHandler passes the read result to
+  DoctorCheckSelector: found manifests drive target-aware checks; missing manifests
+  produce a REQUIRED TARGET_SELECTION diagnostic with FAIL status and make the doctor
+  exit non-zero. Invalid manifests do not become missing-target diagnostics or drive
+  target-specific checks. Unreadable manifests likewise do not drive
+  target-specific checks. DoctorCommandHandler retains invalid/read-failure diagnostics; missing,
+  invalid, and unreadable manifests run only target_independent_checks, while
+  found manifests also run applicable target checks. It synchronously invokes EnvironmentProbe
+  once for every check in target_independent_checks, required_checks, and optional_checks,
+  skips irrelevant_checks, and aggregates the returned diagnostics with manifest, target,
+  and train diagnostics in DoctorResult. The manifest reader, selector, and train source
+  produce PROJECT_MANIFEST, TARGET_SELECTION, and ECOSYSTEM_TRAIN diagnostics respectively.
+  Each probe returns its EnvironmentDiagnostic directly; doctor checks do not publish events.
+  The target_independent_checks are tool probes that do not depend on a valid target.
+  DoctorCheckSelector classifies target-aware
+  tool checks as required, optional, or irrelevant from the manifest's integration and
+  board; the manifest's optional simulator selection also makes the Wokwi CLI check
+  applicable only to declared Wokwi projects, and irrelevant otherwise. Unsupported
+  targets produce target diagnostics rather than guessing a toolchain.
+  Checks preserve UNAVAILABLE as a distinct status and retain REQUIRED, OPTIONAL, or
+  INFORMATIONAL classification. A required FAIL or UNAVAILABLE diagnostic makes the
+  doctor exit non-zero; optional and informational diagnostics do not. DoctorCommandHandler checks
+  the EcosystemTrainVersion through TrainCompatibilitySource whenever it can be parsed
+  safely from a found or invalid manifest; other manifest errors do not suppress that
+  check. Missing manifests or manifests without a safely parsed train version have no
+  train check to run. This remains independent of FrameworkRelease compatibility.
+  SyncAgentGuidanceCommand carries project_root separately from destination; the CLI mapper
+  supplies its working_directory as project_root without adding edition/release CLI options.
+  The handler reads ProjectManifestReader at that root and uses framework_edition and
+  framework_release only from ProjectManifestFound. Missing, invalid, or unreadable manifests
+  provide neither dimension, so only packs unconstrained on both edition and release are eligible;
+  absent fields in a found manifest remain unknown. A non-null pack
+  edition/release constraint is eligible only when the corresponding manifest value is present
+  and equal, so unknown dimensions can match only unconstrained pack dimensions.
+  GuidancePackSource matches scope and those constraints, then ranks eligible packs by
+  specificity and returns GuidancePackFound, GuidancePackNotFound, GuidancePackAmbiguous, or
+  GuidancePackLookupFailed. Found contains the unique most-specific pack; Ambiguous contains at
+  least two equally most-specific candidates. The handler maps ambiguity to GuidanceFailed with
+  a PACK_LOOKUP diagnostic and never chooses by tuple order. NotFound maps to
+  GuidanceUnavailable(NO_COMPATIBLE_PACK); operational source errors are returned as
+  GuidancePackLookupFailed with a PACK_LOOKUP diagnostic and mapped to GuidanceFailed, not raised.
+  Guidance pack paths are normalized relative paths that cannot escape the destination
+  after path resolution.
+  Files are created when absent, updated only when the current content hash equals the recorded
+  managed hash, treated as unchanged when content already matches, and otherwise reported
+  as conflicts without overwriting user content. The state reader and writer share the
+  destination's `.miot-guidance-state.json` ownership manifest; writes compare the expected
+  existing hash before mutation and update ownership hashes with successful operations.
+  Preflight conflicts and write-time compare-and-swap conflicts are unioned in the final
+  result; the ownership manifest advances only for operations that completed.
+  SyncPlan may contain no file operations when all matching files are unchanged or only
+  conflicts remain; the handler returns GuidanceNoChanges or GuidanceConflicted without
+  invoking the writer when there are no safe operations to apply.
+  A missing state manifest means no existing file is managed. Malformed ownership data or
+  filesystem/read errors return GuidanceTargetStateReadFailed with a STATE_READ diagnostic;
+  SyncAgentGuidanceCommandHandler maps that result to GuidanceFailed and stops before planning
+  or writing. A failed state read never authorizes overwrite.
+  GuidanceApplied requires non-empty applied_paths; GuidanceConflicted requires non-empty
+  conflicts, and both carry pack source and version. GuidanceNoChanges also carries source
+  and version; GuidanceUnavailable carries its reason. When GuidanceWriteFailed is mapped
+  to GuidanceFailed, the handler copies its applied_paths into the returned
+  GuidanceSyncDiagnostic.affected_paths, preserving partial-write information. The CLI exit policy returns non-zero for
+  generation rejection/failure, required doctor failure/unavailability, and guidance
+  unavailable/conflict/failure; documentation still succeeds with its URL when browser
+  launch fails. When `--json` is requested, CLICommandRequestMapper forces
+  ShowDocumentationCommand.open_browser to false. Dispatched command outcomes, including
+  typed failure diagnostics, are serialized once in the versioned JSON envelope on stdout;
+  they are not duplicated on stderr. Stderr is reserved for pre-dispatch parse/mapping
+  errors, which do not have a typed command result. A separate event dispatcher or publisher
+  is not part of the current design; introduce one only for a concrete asynchronous or
+  multi-subscriber event use case. EventHandler is not used by the doctor flow, and no event
+  publisher, event collector, or asynchronous check workflow is implied.
+  Data-only values and messages are candidates for frozen dataclasses; immutable
+  tuples preserve selected sensor/actuator order, while Mapping describes read-only
+  access. Use StrEnum for closed string-valued choices. TypedDict may describe a
+  serialized catalog payload once its schema is defined, but parsed data still
+  requires runtime validation before becoming domain objects; annotations and
+  dataclasses do not validate untrusted input. Mapping fields in frozen dataclasses
+  also need immutable or defensively copied values if deep immutability is required.
+  CatalogListCommand is intentionally fieldless because it requests all supported
+  catalog entries; ProjectManifestMissing and GuidancePackNotFound are intentionally
+  fieldless result variants because their distinct types carry the outcome.
+  These are candidate Python representations, not a requirement to use every type.
+  Group labels use lowercase Python-style package names as provisional module names;
+  they do not prescribe a final package layout or make every group a bounded context.
+  The cli package is a technical delivery boundary, not a bounded context. The
+  provisional value-types package does not assert a Shared Kernel; shared semantics
+  and governance require evidence from established contexts.
+  This planned target-architecture view is a design hypothesis, not an inventory
+  of existing classes. The implemented architecture view above is the code map
+  and must be updated as features land. Neither view grants support claims; see
+  the compatibility matrix and its evidence gates.
+end note
+@enduml
