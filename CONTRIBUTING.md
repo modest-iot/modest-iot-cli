@@ -4,7 +4,7 @@ Thank you for your interest in Modest IoT CLI (`miot`). Contributions can help s
 
 ## Current project state
 
-This repository is an early scaffold. It does not yet contain an installable Python package, a working `miot` command, automated tests, or CI checks. Initial package metadata and dependency constraints are declared in `pyproject.toml`; the current `main.py` is an IDE sample, not the CLI entry point. Please do not assume that planned commands or test instructions are already available.
+The repository contains an installable Python package, a working `miot` CLI foundation and catalog command, an automated pytest suite, and GitHub Actions checks. Other product capabilities remain on the roadmap; do not assume that planned commands or target support are already available.
 
 At this stage, documentation, user research, and carefully scoped design proposals are especially useful. If you want to propose a feature or a substantial architectural change, open or discuss an issue first so the direction can be agreed before implementation.
 
@@ -44,17 +44,20 @@ Use the helper’s corresponding start/finish operations rather than bypassing t
 
 ## Development and verification
 
-There is currently no supported setup or test command. Until supported setup instructions and a test configuration are established, contributors should limit claims of verification to checks that actually exist and can be run. Do not report the sample `main.py` as a working CLI check.
+Install the package and test dependencies, then run the test suite with:
 
-The [implementation-facing test plan](docs/test-plan.md) maps product acceptance criteria to planned test levels, fixtures, and release gates. It is guidance for future implementation, not a runnable test suite or a test command.
+```bash
+python -m pip install -e ".[test]"
+python -m pytest
+```
 
-When implementation begins, the repository should document reproducible setup, test, lint, and formatting commands here. The declared direction is Python 3.12+ with Typer and Jinja2; dependency compatibility still needs validation as implementation proceeds. Python code documentation follows PEP 257.
+GitHub Actions runs the suite on Python 3.12 and 3.14 for pushes and pull requests targeting `develop` or `main`. The [implementation-facing test plan](docs/test-plan.md) maps product acceptance criteria to tests and release gates, including checks for capabilities that are still planned. Python code documentation follows PEP 257.
 
 ## Pull request expectations
 
 - Keep the change aligned with the CLI’s role as Modest IoT-specific scaffolding and verification, not a replacement for `arduino-cli`, `pio`, or `idf.py`.
 - Clearly distinguish implemented behavior from roadmap intent in docs and examples.
-- Include or update tests for changes to executable behavior once the test harness exists.
+- Include or update tests for changes to executable behavior.
 - Avoid committing credentials, private device data, generated artifacts, or unrelated IDE state.
 - For generated-project behavior, document the inputs and expected output, including relevant failure cases.
 - Be respectful and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
