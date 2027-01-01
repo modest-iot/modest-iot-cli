@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from click import unstyle
 from typer.testing import CliRunner
 
 from modest_iot_cli import scaffolding
@@ -62,9 +63,10 @@ def test_init_help_does_not_require_project_options() -> None:
     result = runner.invoke(app, ["init", "--help"])
 
     assert result.exit_code == ExitCode.SUCCESS
-    assert "--edition" in result.stdout
-    assert "--build-integration" in result.stdout
-    assert "--board" in result.stdout
+    help_output = unstyle(result.stdout)
+    assert "--edition" in help_output
+    assert "--build-integration" in help_output
+    assert "--board" in help_output
 
 
 def test_init_rejects_unsafe_project_name_before_dispatch(
