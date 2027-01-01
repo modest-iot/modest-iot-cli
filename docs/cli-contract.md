@@ -71,7 +71,7 @@ miot init NAME
 | `--sensor` | Repeatable; defaults to none | Adds one sensor component. The supplied order is preserved. |
 | `--actuator` | Repeatable; defaults to none | Adds one actuator component. The supplied order is preserved. |
 | `--connectivity` | Optional; defaults to `none` | Selects one connectivity component or explicitly selects none; `none` is a reserved literal, not a component ID. |
-| `--ide` | Optional: `arduino-ide` or `clion` | Adds an IDE preference; it does not select or change the build integration. |
+| `--ide` | Optional: `arduino-ide` or `clion` | Adds an IDE preference; it does not select or change the build integration. No IDE workflow is currently verified, so requests specifying either value are rejected before project files are written. |
 | `--simulator` | Optional: `wokwi` | Requests a simulator overlay, which is rejected unless a verified scenario exists for the exact selection; no scenario is currently available. |
 | `--config` | Repeatable; defaults to no explicit values | Supplies a component configuration value as `COMPONENT_ID.KEY=JSON_SCALAR`. `JSON_SCALAR` is one JSON string, number (including integer), or boolean (not `null`, an array, or an object). The parser splits at the first `=` and the final `.` before it; component ID and key must be non-empty, component IDs must not contain `=`, and configuration keys must not contain `.`, so dotted component IDs remain unambiguous. The current implementation parses valid scalar assignments but rejects them as `invalid_component_configuration` until typed catalog validation is implemented. |
 
