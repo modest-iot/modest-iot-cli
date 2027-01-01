@@ -4,7 +4,7 @@ Thank you for your interest in Modest IoT CLI (`miot`). Contributions can help s
 
 ## Current project state
 
-The repository contains an installable Python package, a working `miot` CLI foundation, the catalog command, fail-closed `init` validation, an automated pytest suite, and GitHub Actions checks. No target-specific generation template or verified project selection is available; other product capabilities remain on the roadmap.
+The repository contains an installable Python package, a working `miot` CLI foundation, the `catalog` command, and `init` with generation for one exact evidence-backed project selection. Other selections remain rejected, and capabilities such as `doctor`, `docs`, and `agent sync` remain on the roadmap. The generated-output and compilation evidence does not establish physical-device qualification.
 
 At this stage, documentation, user research, and carefully scoped design proposals are especially useful. If you want to propose a feature or a substantial architectural change, open or discuss an issue first so the direction can be agreed before implementation.
 
