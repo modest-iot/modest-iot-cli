@@ -109,8 +109,12 @@ jobs:
             project_root="$RUNNER_TEMP/miot-project-$(basename "$artifact")"
             python -m venv "$environment"
             "$environment/bin/python" -m pip install "$artifact"
-            "$environment/bin/miot" --version
-            "$environment/bin/miot" -V
+            expected_version=$(
+              "$environment/bin/python" -c \
+                'from importlib.metadata import version; print(version("modest-iot-cli"))'
+            )
+            test "$("$environment/bin/miot" --version)" = "miot $expected_version"
+            test "$("$environment/bin/miot" -V)" = "miot $expected_version"
             "$environment/bin/miot" --help
             "$environment/bin/miot" catalog --json > "$RUNNER_TEMP/catalog.json"
             "$environment/bin/python" -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$RUNNER_TEMP/catalog.json"
