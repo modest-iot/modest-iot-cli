@@ -7,6 +7,7 @@ This document defines command syntax, input rules, process exit codes, and the s
 ## Invocation rules
 
 - The command name comes first. `--json` is an option on each leaf command and is written after that command, for example `miot catalog --json`; `miot --json catalog` is not part of this contract.
+- The root-level `--version` (or `-V`) option prints the installed `modest-iot-cli` distribution version and exits successfully without dispatching a command.
 - Options may appear in any order after the leaf command. Repeating a scalar option, supplying an unknown option, or supplying an unknown enum token is an input error; the CLI does not silently choose or substitute a value.
 - Required input is never prompted for. Missing values and malformed input fail before the operation runs.
 - `PATH` values use the host operating system's path syntax. Paths returned in JSON are normalized relative to the command's project or destination root and use `/` separators.
@@ -30,7 +31,7 @@ This document defines command syntax, input rules, process exit codes, and the s
 Help is available without the arguments required to run an operation:
 
 ```text
-miot [-h | --help]
+miot [-h | --help] [--version | -V]
 miot init [-h | --help]
 miot catalog [-h | --help]
 miot doctor [-h | --help]
