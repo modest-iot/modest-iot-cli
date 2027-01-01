@@ -259,23 +259,26 @@ def test_support_evidence_requires_a_complete_exact_selection() -> None:
     assert any(violation.code == "unsupported_selection" for violation in violations)
 
 
-def test_catalog_command_returns_empty_success_for_no_verified_entries() -> None:
+def test_catalog_command_lists_the_evidence_verified_component() -> None:
     result = runner.invoke(app, ["catalog", "--json"])
 
     assert result.exit_code == 0
     assert result.stderr == ""
-    assert json.loads(result.stdout) == {
-        "schema_version": 1,
-        "command": "catalog",
-        "result": {"kind": "catalog", "components": []},
-    }
+    payload = json.loads(result.stdout)
+    assert payload["schema_version"] == 1
+    assert payload["command"] == "catalog"
+    assert payload["result"]["kind"] == "catalog"
+    assert [item["id"] for item in payload["result"]["components"]] == [
+        "actuator.status_indicator_led"
+    ]
+    assert payload["result"]["components"][0]["framework_release"] == "v2.1.0"
 
 
-def test_catalog_human_output_explains_empty_verified_catalog() -> None:
+def test_catalog_human_output_lists_the_evidence_verified_component() -> None:
     result = runner.invoke(app, ["catalog"])
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "No evidence-verified supported components are currently available.\n"
+        "actuator.status_indicator_led (actuator) — Status Indicator LED\n"
     )
     assert result.stderr == ""
