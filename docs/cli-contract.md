@@ -1,8 +1,8 @@
 # CLI and JSON Contract
 
-> **Status:** The CLI foundation, `miot catalog`, and fail-closed `miot init` request validation are implemented. No target-specific project template or exact generated-output evidence is currently available, so `init` rejects all selections and does not create projects; `doctor`, `agent sync`, and `docs` remain planned. There is no supported CLI release. Product behavior remains governed by the [user stories](user-stories.md), and supported project combinations by the [compatibility matrix](compatibility-matrix.md).
+> **Status:** The CLI foundation, `miot catalog`, fail-closed `miot init` validation, and one exact generated project selection are implemented. Only Arduino `v2.1.0` + `arduino-cli` + DOIT ESP32 DEVKIT V1 + `actuator.status_indicator_led` is supported; other selections are rejected. `doctor`, `agent sync`, and `docs` remain planned, and there is no supported CLI release. Product behavior remains governed by the [user stories](user-stories.md), and supported project combinations by the [compatibility matrix](compatibility-matrix.md).
 
-This document defines command syntax, input rules, process exit codes, and the stable JSON result shape. It does not claim that any edition, integration, board, component, guidance pack, or generated project is supported. A recognized option value can still be rejected by compatibility validation; the bundled catalog currently contains no evidence-verified supported components. The project-file writer is tested with synthetic file mappings for safety only; those fixtures are not usable target templates or support evidence.
+This document defines command syntax, input rules, process exit codes, and the stable JSON result shape. It does not generalize support beyond the exact status-indicator selection above. A recognized option value can still be rejected by compatibility validation; the bundled catalog contains only the component entry participating in that exact verified selection. Synthetic writer fixtures remain distinct from the reviewable positive generated-project fixture.
 
 ## Invocation rules
 
@@ -39,7 +39,12 @@ miot agent sync [-h | --help]
 miot docs [-h | --help]
 ```
 
-`miot init` currently implements request validation and fail-closed compatibility reporting only. Since no exact target has both reviewed support evidence and a matching integration-specific template, no invocation can currently generate a project.
+`miot init` validates all selections before writing. It generates a project only for the exact evidence-backed Arduino CLI status-indicator selection; every other selection remains unsupported or unverified and is rejected without creating files. See the [compatibility evidence](compatibility-evidence/arduino-cli-esp32-devkit-v1-v2.1.0.md).
+
+```text
+miot init status-indicator --edition arduino --build-integration arduino-cli \
+  --board board.esp32-devkit-v1 --actuator actuator.status_indicator_led
+```
 
 ### `miot init`
 
@@ -59,9 +64,9 @@ miot init NAME
 
 | Input | Requiredness and values | Meaning |
 |---|---|---|
-| `NAME` | Required; non-empty single path segment | Requests a project at `<working-directory>/<NAME>`. Separators, `.` and `..` are rejected; the current implementation creates no directory because no target is enabled. |
+| `NAME` | Required; non-empty single path segment | Requests a project at `<working-directory>/<NAME>`. Separators, `.` and `..` are rejected. Files are created only after the complete selection passes compatibility and a matching reviewed template is available. |
 | `--edition` | Required: `arduino` or `esp-idf` | Selects the framework edition. A recognized edition is not evidence that a combination is supported. |
-| `--build-integration` | Required: `arduino-cli`, `platformio`, `esp-idf`, or `cmake` | Selects the build workflow. The matrix currently treats Arduino CLI and PlatformIO as unverified candidates, marks native ESP-IDF as upstream in development and not yet `miot`-supported, and rejects generic `cmake` in Phase 1. `esp-idf` means the ESP-IDF-managed project/build workflow (including its CMake use); it is not an alias for arbitrary CMake. |
+| `--build-integration` | Required: `arduino-cli`, `platformio`, `esp-idf`, or `cmake` | Selects the build workflow. Only the exact status-indicator Arduino CLI selection in the matrix is supported; other Arduino CLI and PlatformIO selections are unverified, native ESP-IDF is upstream in development, and generic `cmake` is rejected in Phase 1. `esp-idf` means the ESP-IDF-managed project/build workflow (including its CMake use); it is not an alias for arbitrary CMake. |
 | `--board` | Required: `BOARD_ID` | Selects the canonical board identifier; it is not an integration-specific target ID. |
 | `--sensor` | Repeatable; defaults to none | Adds one sensor component. The supplied order is preserved. |
 | `--actuator` | Repeatable; defaults to none | Adds one actuator component. The supplied order is preserved. |
@@ -78,7 +83,7 @@ Component IDs must be unique across sensor, actuator, and connectivity selection
 miot catalog [--json]
 ```
 
-Lists catalog entries that are actually available as supported entries in the installed metadata. The JSON form uses the `catalog` result defined below; an empty catalog is a successful result with an empty `components` array.
+Lists catalog entries that are actually available as supported entries in the installed metadata. The JSON form uses the `catalog` result defined below; currently it lists only `actuator.status_indicator_led`. An empty catalog remains a successful result with an empty `components` array if no evidence-backed entries are bundled.
 
 ### `miot doctor`
 
