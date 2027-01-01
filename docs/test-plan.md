@@ -65,7 +65,7 @@ Only the exact selection documented in the compatibility evidence is a positive 
 | US-02 AC-3 | Generated code uses only release- and target-verified CQRS, scheduler, heap, and public API patterns that apply. | Contract/fixture; release gate | The generated sketch is reviewed against the upstream `v2.1.0` status-indicator example; do not infer other component APIs from it. |
 | US-02 AC-4 | Destination collisions follow policy, preserve user-owned files, and rejected requests leave no partial project. | Temporary-filesystem integration | Temporary destination with existing user files and collision variants; assert retained bytes and staged/rollback outcomes. |
 | US-02 AC-5 | Generated verification metadata does not claim build or hardware qualification when neither occurred. | Contract/fixture; temporary-filesystem integration | Generated manifest/output fixture without build or hardware evidence; assert absence of unsupported qualification claims. |
-| US-02 AC-6 | Verified Wokwi output references expected build products and selected board/components; unverified scenarios emit neither Wokwi file. | Contract/fixture; temporary-filesystem integration | Evidence-backed scenario/build-output fixture for positive files; unmapped scenario fixture and empty temporary destination for rejection. |
+| US-02 AC-6 | Verified Wokwi output references expected build products and selected board/components; unverified simulator scenarios and IDE overlays are rejected without project writes. | Contract/fixture; temporary-filesystem integration | Evidence-backed scenario/build-output fixture for positive files; unverified simulator and IDE options with an empty temporary destination. |
 
 ### US-03 — Select device components
 
