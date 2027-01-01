@@ -22,5 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Expanded Python package docstrings to describe module, class, and callable behavior, including parameters, return values, exceptions, and side effects where applicable.
+- Corrected project-state and ADR coverage descriptions, and aligned the provisional compatibility evidence model with exact component-set matching.
 
 There are no released CLI versions to list yet. Future entries should describe shipped behavior and link to release tags; planned work belongs in roadmap documentation rather than being presented as delivered.
