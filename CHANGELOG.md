@@ -8,8 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `miot init` generation for the exact Arduino `v2.1.0` / Arduino CLI / DOIT ESP32 DEVKIT V1 status-indicator selection, with no-overwrite staged writes and rollback handling; other selections and IDE/simulator overlays without exact evidence remain rejected.
+- Ruff lint and format checks in GitHub Actions, with local contributor commands.
+- Pytest AST check requiring docstrings on every package module, class, and function or method.
 - Installable Typer CLI foundation with shared output and exit handling, schema-v1 project-manifest contracts, and the `miot catalog` command.
-- Versioned component and board-profile metadata validation, exact framework-release resolution, and fail-closed full-selection compatibility checks; the JSON metadata is included in the package, while the supported catalog remains empty pending reviewed generated-output evidence.
+- Versioned component and board-profile metadata validation, exact framework-release resolution, and fail-closed full-selection checks; bundled JSON metadata contains only the evidence-backed status-indicator selection, with reviewed output and Arduino CLI build evidence.
 - Initial project documentation for the CLI’s purpose, roadmap status, contribution process, accessibility expectations, user stories, and architectural direction.
 - Contributor guidance for Conventional Commits, Semantic Versioning, and Git Flow Helper branch practices.
 - GitHub Actions test workflow for Python 3.12 and 3.14 on pushes and pull requests targeting `develop` or `main`.
@@ -19,5 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Expanded Python package docstrings to describe module, class, and callable behavior, including parameters, return values, exceptions, and side effects where applicable.
+- Corrected project-state and ADR coverage descriptions, and aligned the provisional compatibility evidence model with exact component-set matching.
 
 There are no released CLI versions to list yet. Future entries should describe shipped behavior and link to release tags; planned work belongs in roadmap documentation rather than being presented as delivered.

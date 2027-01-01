@@ -1,22 +1,22 @@
 # Architecture Decision Records
 
-This document records the intended architectural direction for Modest IoT CLI (`miot`). Because the repository is still an early scaffold, the records below capture product decisions from the Modest IoT ecosystem vision; they do not imply that the architecture has been implemented or validated in code.
+This document records accepted architectural decisions for Modest IoT CLI (`miot`). Acceptance describes the chosen direction, not the implementation status. The index separates each decision's status from current implementation coverage; project support remains limited to the exact evidence-backed selection documented in the [compatibility matrix](compatibility-matrix.md).
 
 ## Index
 
-| ID | Decision | Status |
-|---|---|---|
-| ADR-001 | Keep the CLI focused on Modest IoT scaffolding and verification | Accepted direction; implementation pending |
-| ADR-002 | Use Python, Typer, and Jinja2 as the planned technology stack | Accepted direction; implementation pending |
-| ADR-003 | Generate projects from verified metadata and target conventions | Accepted direction; implementation pending |
-| ADR-004 | Treat machine-readable output and agent synchronization as explicit contracts | Accepted direction; implementation pending |
-| ADR-005 | Apply domain modeling selectively to core project rules | Accepted direction; implementation pending |
-| ADR-006 | Make project support claims evidence-based | Accepted direction; implementation pending |
+| ID | Decision | Status | Current implementation coverage |
+|---|---|---|---|
+| ADR-001 | Keep the CLI focused on Modest IoT scaffolding and verification | Accepted | Partial: CLI foundation, catalog, and narrow project generation exist; build and upload remain external. |
+| ADR-002 | Use Python, Typer, and Jinja2 as the planned technology stack | Accepted | Partial: the Python/Typer CLI package is implemented; distribution support remains unverified. |
+| ADR-003 | Generate projects from verified metadata and target conventions | Accepted | Partial: versioned metadata and one evidence-backed generated target exist; broader target layouts remain pending. |
+| ADR-004 | Treat machine-readable output and agent synchronization as explicit contracts | Accepted | Partial: JSON contracts are implemented for current commands; `agent sync` remains planned. |
+| ADR-005 | Apply domain modeling selectively to core project rules | Accepted | Guidance is applied selectively; the conceptual class diagram remains provisional. |
+| ADR-006 | Make project support claims evidence-based | Accepted | Partial: one exact selection has generated-output and compilation evidence; broader support claims remain gated. |
 
 ## ADR-001: Keep the CLI focused on Modest IoT scaffolding and verification
 
 - **Date:** 2026-12-30
-- **Status:** Accepted product direction; implementation pending
+- **Status:** Accepted
 
 ### Context
 
@@ -35,7 +35,7 @@ Build `miot` as a standalone Modest IoT developer tool for project scaffolding a
 ## ADR-002: Use Python, Typer, and Jinja2 as the planned technology stack
 
 - **Date:** 2026-12-30
-- **Status:** Accepted product direction; implementation pending
+- **Status:** Accepted
 
 ### Context
 
@@ -47,14 +47,14 @@ The planned stack targets Python 3.12 or newer, with Typer for the command-line 
 
 ### Consequences
 
-- A future package should declare and test its supported Python and dependency versions.
+- The package declares its Python and runtime dependency constraints; each claimed release should verify them against its supported environments.
 - Templates and metadata should be reviewed as product inputs, with validation for malformed or incompatible values.
-- This decision does not mean the repository currently has a working Typer application.
+- The installable Typer CLI foundation is implemented; this decision does not by itself establish public-release or cross-platform distribution support.
 
 ## ADR-003: Generate projects from verified metadata and target conventions
 
 - **Date:** 2026-12-30
-- **Status:** Accepted product direction; implementation pending
+- **Status:** Accepted
 
 ### Context
 
@@ -62,7 +62,7 @@ The planned stack targets Python 3.12 or newer, with Typer for the command-line 
 
 ### Decision
 
-Use reviewed component metadata and templates as the planned basis for generating projects. Validate the complete request against the support evidence before writing files, and generate only files required by the selected, supported workflow. Generated source and configuration follow that workflow's documented conventions; optional IDE or simulator choices do not redefine the build integration. The exact file set, metadata schema, and rendering mechanics remain implementation decisions and should be validated with generated-project checks. The CLI consumes the framework's public interfaces; project generation does not modify the Nano Framework.
+Use reviewed component metadata and templates as the basis for generating projects. Validate the complete request against support evidence before writing files, and generate only files required by the selected, supported workflow. Generated source and configuration follow that workflow's documented conventions; optional IDE or simulator choices do not redefine the build integration. The current metadata and renderer support one exact target; extensions and additional layouts require their own generated-project checks. The CLI consumes the framework's public interfaces; project generation does not modify the Nano Framework.
 
 ### Consequences
 
@@ -74,7 +74,7 @@ Use reviewed component metadata and templates as the planned basis for generatin
 ## ADR-004: Treat machine-readable output and agent synchronization as explicit contracts
 
 - **Date:** 2026-12-30
-- **Status:** Accepted product direction; implementation pending
+- **Status:** Accepted
 
 ### Context
 
@@ -82,20 +82,20 @@ The CLI is intended for both direct developer use and automation, including work
 
 ### Decision
 
-Provide a documented machine-readable `--json` output contract and an optional `agent sync` workflow as planned capabilities. Their schemas, command syntax, and file-update semantics must be defined before implementation is treated as stable.
+Provide a documented machine-readable `--json` output contract and an optional `agent sync` workflow. Their schemas, command syntax, and file-update semantics must be defined before implementation is treated as stable.
 
 ### Consequences
 
 - Machine-readable output should be versioned or changed compatibly and tested independently of terminal presentation.
-- The planned command syntax, exit codes, and schema version 1 payloads are defined in the [CLI and JSON contract](cli-contract.md); implementation and release remain pending.
+- The command syntax, exit codes, and schema-v1 payloads are defined in the [CLI and JSON contract](cli-contract.md); JSON results are implemented for the current commands, while a public release remains pending.
 - `agent sync` must document what it reads and writes and must avoid silently overwriting user-authored content.
 - Synchronization remains optional and does not imply a required AI service or network connection; any such requirement must be explicit.
-- Neither capability is available in the current repository; examples in the ecosystem vision are not executable commands here.
+- `catalog` and `init` support the documented JSON result contract. `agent sync` is not implemented; ecosystem-vision examples for it are not executable commands here.
 
 ## ADR-005: Apply domain modeling selectively to core project rules
 
 - **Date:** 2026-12-30
-- **Status:** Accepted design direction; implementation pending
+- **Status:** Accepted
 
 ### Context
 
@@ -112,12 +112,12 @@ Keep terminal parsing, process inspection, template rendering, and filesystem ac
 - User stories and acceptance criteria remain the source of product behavior; the diagram is a changeable hypothesis, not a second specification.
 - Revisit context boundaries and terminology when concrete rules and change needs are known; do not create a Shared Kernel unless multiple proven contexts share the same meaning and invariants.
 - Prefer a small, testable implementation over DDD patterns that add indirection without protecting a real rule.
-- This decision does not claim that any class or bounded context has been implemented or validated.
+- The provisional diagram does not require each depicted class or context to exist in code; implementation structures should be judged by whether they protect demonstrated rules.
 
 ## ADR-006: Make project support claims evidence-based
 
 - **Date:** 2026-12-30
-- **Status:** Accepted product direction; implementation pending
+- **Status:** Accepted
 
 ### Context
 
@@ -132,7 +132,7 @@ Use the [Supported Combination Matrix](compatibility-matrix.md) to record the pr
 - Framework-level availability is evidence for investigation, not proof of a supported generated project; validate the generated output for the release and workflow before making that claim.
 - Validate all request dimensions that affect generated output before writing files; do not imply that a valid build workflow makes every board, component, or optional overlay compatible.
 - Keep the support matrix current with release references and verification evidence. Metadata checks, compilation, simulation, physical-device behavior, and electrical safety are separate claims.
-- The decision does not claim that the CLI, catalog metadata, or any generated project has been implemented or validated.
+- The exact status-indicator selection has reviewed generated-output and compilation evidence as recorded in the compatibility matrix. Other selections remain unsupported until their own evidence is reviewed; no physical-device qualification is claimed.
 
 ## References
 

@@ -1,0 +1,9 @@
+{
+  "board_id": "board.esp32-devkit-v1",
+  "build_integration": "arduino_cli",
+  "ecosystem_train": null,
+  "framework_edition": "arduino",
+  "framework_release": "v2.1.0",
+  "schema_version": 1,
+  "simulator": null
+}

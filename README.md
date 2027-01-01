@@ -8,7 +8,7 @@
 [![Python: 3.12+](https://img.shields.io/badge/python-%3E%3D3.12-blue.svg)](pyproject.toml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
 
-> **Status: early development.** The installable CLI foundation and `miot catalog` command are implemented, but there is no supported release or validated project-generation target yet. The supported catalog is intentionally empty until exact generated-output evidence has been reviewed.
+> **Status: early development.** The installable CLI foundation, `miot catalog`, and `miot init` are implemented. Generation is supported only for the exact Arduino `v2.1.0` / Arduino CLI / DOIT ESP32 DEVKIT V1 status-indicator selection; all other selections remain rejected. This evidence does not claim physical-device qualification.
 
 Modest IoT CLI is the planned developer tool for starting and verifying projects in the Modest IoT ecosystem. It aims to turn a selection of framework edition, build integration, hardware board, and device components into a project structure that developers can understand, build, and extend, with IDE and simulator choices kept separate.
 
@@ -16,7 +16,7 @@ Modest IoT is built around thoughtful, local-first connected systems. Its projec
 
 ## Project status
 
-The CLI is not ready for general use or a supported release. The foundation and `miot catalog` command are implemented; project generation and the other planned commands are not yet available. No target combination is currently validated for project generation.
+The CLI is not ready for general use or a supported release. The foundation, `miot catalog`, fail-closed selection validation, and one narrow `miot init` project template are implemented. Only the status-indicator selection in the [compatibility matrix](docs/compatibility-matrix.md) is validated for generation and compilation; other target combinations and the other planned commands remain unavailable.
 
 The public Modest IoT website labels the `miot` CLI as Phase 1 roadmap work. Roadmap descriptions are plans, not availability or delivery guarantees.
 
@@ -30,21 +30,21 @@ The product direction described in the Modest IoT ecosystem vision includes:
 - Verifying project choices and surfacing configuration issues before a device build.
 - Providing machine-readable `--json` output and an `agent sync` workflow for AI-assisted development.
 
-These are the broader product goals; only the CLI foundation and catalog command are implemented so far. The CLI is intended to complement tools such as `arduino-cli`, `pio`, and `idf.py`, not to replace their build and device workflows.
+These are the broader product goals; the CLI foundation, catalog command, and one evidence-backed `init` selection are implemented so far. The CLI is intended to complement tools such as `arduino-cli`, `pio`, and `idf.py`, not to replace their build and device workflows.
 
 ### Planned command summary
 
-The commands and parameters below summarize the intended interface. `miot catalog` is implemented; the other commands remain planned, and supported combinations must pass the documented evidence gate. See the [CLI and JSON contract](docs/cli-contract.md) for exact syntax, defaults, validation, exit codes, and payload schemas. The earlier `--platform` proposal bundled build integration, IDE, and simulator choices; the current model separates those dimensions.
+The commands and parameters below summarize the intended interface. `miot catalog` and fail-closed `miot init` validation are implemented; `init` generates only the exact status-indicator selection with reviewed evidence and a matching template. Other commands remain planned, and every additional combination must pass the documented evidence gate. See the [CLI and JSON contract](docs/cli-contract.md) for exact syntax, defaults, validation, exit codes, and payload schemas. The earlier `--platform` proposal bundled build integration, IDE, and simulator choices; the current model separates those dimensions.
 
 | Command | Planned parameters | Planned capability |
 |---|---|---|
-| `miot init <name>` | Required `--edition`, `--build-integration`, and `--board`; repeatable `--sensor`, `--actuator`, and `--config`; optional `--connectivity`, `--ide`, `--simulator`, and `--json` | Generate an integration-specific project for a selected board and components. Recognized values are not necessarily supported combinations; see [Supported Combination Matrix](docs/compatibility-matrix.md). |
-| `miot catalog` | `--json` for machine-readable output | List catalog entries backed by exact generated-output evidence; currently, no entries meet that support gate. |
+| `miot init <name>` | Required `--edition`, `--build-integration`, and `--board`; repeatable `--sensor`, `--actuator`, and `--config`; optional `--connectivity`, `--ide`, `--simulator`, and `--json` | Generate only the exact evidence-backed status-indicator project; reject all other selections without writing files. See [Supported Combination Matrix](docs/compatibility-matrix.md). |
+| `miot catalog` | `--json` for machine-readable output | List the single component entry backed by exact generated-output and build evidence; this is not broad board/component coverage. |
 | `miot agent sync` | Required `--scope`; optional `--destination` and `--json` | Copy or update matching, versioned assistant guidance while identifying its source and protecting user-authored files. This workflow is optional. |
 | `miot doctor` | Optional `--project-root` and `--json` | Check relevant installed toolchains, project manifest validity, and declared compatibility with Ecosystem Train `2027.1`; report facts without installing tools or claiming to build or test hardware. |
 | `miot docs` | `--json` to print the documentation URL without opening a browser | Open the canonical Modest IoT documentation in interactive use, with a useful fallback when a browser is unavailable. |
 
-The compatibility matrix is the reference for proposed edition/build integration/board combinations. IDE and simulator choices are separate concerns, and component selections must also pass versioned metadata validation. The Nano Framework roadmap describes native ESP-IDF component support as in development; the corresponding `miot` integration is a future candidate, not released or verified support. The CLI contract defines the planned syntax and JSON schema; implementation and support verification remain pending.
+The compatibility matrix is the reference for exact edition/build integration/board/component support. IDE and simulator choices are separate concerns, and component selections must also pass versioned metadata validation. The Nano Framework roadmap describes native ESP-IDF component support as in development; the corresponding `miot` integration remains a future candidate. Positive generation is verified only for the documented status-indicator selection; broader support remains pending.
 
 ## Intended technical direction
 
@@ -52,7 +52,7 @@ The planned stack targets Python 3.12 or newer, with Typer for the command-line 
 
 ## Installation and usage
 
-There is no supported public installation method or published release yet. The development package exposes `miot` and currently implements the catalog command, but this is not a supported release. When an installable release is published, this section will include verified installation instructions and examples.
+There is no supported public installation method or published release yet. The development package exposes `miot` and implements `catalog` and `init`; successful generation is limited to the exact status-indicator selection described above, and all other selections are rejected. This is not a supported public release. When one is published, this section will include verified installation instructions and examples.
 
 ## Contributing
 

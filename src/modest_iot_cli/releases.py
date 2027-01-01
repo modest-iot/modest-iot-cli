@@ -46,19 +46,27 @@ class FrameworkReleaseMap:
                 release identifier.
         """
         if not isinstance(value, Mapping):
-            raise ReleaseResolutionError("Framework release metadata must be an object.")
+            raise ReleaseResolutionError(
+                "Framework release metadata must be an object."
+            )
         schema_version = value.get("schema_version")
         releases = value.get("releases")
         if type(schema_version) is not int or schema_version != 1:
-            raise ReleaseResolutionError("Unsupported framework release schema version.")
+            raise ReleaseResolutionError(
+                "Unsupported framework release schema version."
+            )
         if not isinstance(releases, Mapping):
             raise ReleaseResolutionError("Framework releases must be an object.")
         normalized: dict[str, str] = {}
         for edition, release in releases.items():
             if not isinstance(edition, str) or edition not in EDITIONS:
-                raise ReleaseResolutionError("Framework releases contain an unsupported edition.")
+                raise ReleaseResolutionError(
+                    "Framework releases contain an unsupported edition."
+                )
             if not isinstance(release, str) or not release.strip():
-                raise ReleaseResolutionError("Framework release identifiers must be non-empty.")
+                raise ReleaseResolutionError(
+                    "Framework release identifiers must be non-empty."
+                )
             normalized[edition] = release
         return cls(normalized)
 
@@ -79,7 +87,9 @@ class FrameworkReleaseMap:
         try:
             value = json.loads(source)
         except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as error:
-            raise ReleaseResolutionError("Framework release metadata is not valid JSON.") from error
+            raise ReleaseResolutionError(
+                "Framework release metadata is not valid JSON."
+            ) from error
         return cls.from_mapping(value)
 
     def resolve(self, edition: str) -> str:
@@ -116,7 +126,13 @@ def load_default_release_map() -> FrameworkReleaseMap:
             invalid.
     """
     try:
-        source = files("modest_iot_cli").joinpath("data/framework-releases.json").read_bytes()
+        source = (
+            files("modest_iot_cli")
+            .joinpath("data/framework-releases.json")
+            .read_bytes()
+        )
     except OSError as error:
-        raise ReleaseResolutionError("Framework release metadata is unavailable.") from error
+        raise ReleaseResolutionError(
+            "Framework release metadata is unavailable."
+        ) from error
     return FrameworkReleaseMap.from_json(source)

@@ -1,4 +1,19 @@
 {
   "schema_version": 1,
-  "board_profiles": []
+  "board_profiles": [
+    {
+      "id": "board.esp32-devkit-v1",
+      "name": "DOIT ESP32 DEVKIT V1",
+      "supported_editions": ["arduino"],
+      "build_target_ids": {
+        "arduino_cli": "esp32:esp32:esp32doit-devkit-v1"
+      },
+      "wokwi_board_id": null,
+      "evidence": {
+        "source": "Modest IoT CLI compatibility validation",
+        "version": "evidence-v1",
+        "reference": "docs/compatibility-evidence/arduino-cli-esp32-devkit-v1-v2.1.0.md"
+      }
+    }
+  ]
 }

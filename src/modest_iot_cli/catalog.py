@@ -148,7 +148,9 @@ class MetadataReference:
     reference: str
 
     @classmethod
-    def from_mapping(cls, value: object, name: str = "metadata reference") -> MetadataReference:
+    def from_mapping(
+        cls, value: object, name: str = "metadata reference"
+    ) -> MetadataReference:
         """Validate and parse the three required provenance fields.
 
         Args:
@@ -176,7 +178,11 @@ class MetadataReference:
             A new dictionary with the ``source``, ``version``, and
             ``reference`` fields.
         """
-        return {"source": self.source, "version": self.version, "reference": self.reference}
+        return {
+            "source": self.source,
+            "version": self.version,
+            "reference": self.reference,
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,7 +234,9 @@ class Component:
                 resource declarations violate the catalog schema.
         """
         mapping = _object(value, "component")
-        component_id = _identifier(mapping.get("id"), "component.id", allow_equals=False)
+        component_id = _identifier(
+            mapping.get("id"), "component.id", allow_equals=False
+        )
         kind = _required_string(mapping.get("kind"), "component.kind")
         if kind not in COMPONENT_KINDS:
             raise CatalogError("component.kind is unsupported.")
@@ -256,9 +264,13 @@ class Component:
         supported_boards = _string_list(
             mapping.get("supported_board_ids"), "component.supported_board_ids"
         )
-        dependencies = _string_list(mapping.get("dependencies"), "component.dependencies")
+        dependencies = _string_list(
+            mapping.get("dependencies"), "component.dependencies"
+        )
         if component_id in dependencies:
-            raise CatalogError("component.dependencies must not include the component itself.")
+            raise CatalogError(
+                "component.dependencies must not include the component itself."
+            )
 
         configuration_schema = _validate_configuration_schema(
             mapping.get("configuration_schema")
@@ -309,9 +321,12 @@ class Component:
             "supported_board_ids": list(self.supported_board_ids),
             "dependencies": list(self.dependencies),
             "configuration_schema": {
-                key: dict(field) for key, field in sorted(self.configuration_schema.items())
+                key: dict(field)
+                for key, field in sorted(self.configuration_schema.items())
             },
-            "resource_requirements": [dict(requirement) for requirement in self.resource_requirements],
+            "resource_requirements": [
+                dict(requirement) for requirement in self.resource_requirements
+            ],
         }
 
 
@@ -338,7 +353,9 @@ def _validate_configuration_schema(
     validated: dict[str, dict[str, object]] = {}
     for key, definition_value in mapping.items():
         if not key.strip() or "." in key:
-            raise CatalogError("Configuration keys must be non-empty and must not contain '.'.")
+            raise CatalogError(
+                "Configuration keys must be non-empty and must not contain '.'."
+            )
         definition = _object(definition_value, f"configuration_schema.{key}")
         value_type = _required_string(
             definition.get("value_type"), f"configuration_schema.{key}.value_type"
@@ -347,12 +364,16 @@ def _validate_configuration_schema(
             raise CatalogError(f"configuration_schema.{key}.value_type is unsupported.")
         required = definition.get("required")
         if type(required) is not bool:
-            raise CatalogError(f"configuration_schema.{key}.required must be a boolean.")
+            raise CatalogError(
+                f"configuration_schema.{key}.required must be a boolean."
+            )
         if "default_value" not in definition:
             raise CatalogError(f"configuration_schema.{key}.default_value is required.")
         default_value = definition.get("default_value")
         if default_value is not None and not _scalar_matches(default_value, value_type):
-            raise CatalogError(f"configuration_schema.{key}.default_value has the wrong type.")
+            raise CatalogError(
+                f"configuration_schema.{key}.default_value has the wrong type."
+            )
         validated[key] = {
             "value_type": value_type,
             "required": required,
@@ -390,12 +411,16 @@ def _validate_resource_requirements(
         if value_kind == "fixed":
             validated_value = {
                 "kind": value_kind,
-                "value": _required_string(resource_value.get("value"), f"{name}.value.value"),
+                "value": _required_string(
+                    resource_value.get("value"), f"{name}.value.value"
+                ),
             }
         elif value_kind == "configuration":
             key = _required_string(resource_value.get("key"), f"{name}.value.key")
             if key not in configuration_schema:
-                raise CatalogError(f"{name}.value.key must name a declared configuration field.")
+                raise CatalogError(
+                    f"{name}.value.key must name a declared configuration field."
+                )
             validated_value = {"kind": value_kind, "key": key}
         else:
             raise CatalogError(f"{name}.value.kind is unsupported.")
@@ -441,11 +466,15 @@ class BoardProfile:
         mapping = _object(value, "board profile")
         raw_targets = _object(mapping.get("build_target_ids"), "board.build_target_ids")
         targets = {
-            integration: _required_string(target, f"board.build_target_ids.{integration}")
+            integration: _required_string(
+                target, f"board.build_target_ids.{integration}"
+            )
             for integration, target in raw_targets.items()
         }
         if any(integration not in BUILD_INTEGRATIONS for integration in targets):
-            raise CatalogError("board.build_target_ids contains an unsupported integration.")
+            raise CatalogError(
+                "board.build_target_ids contains an unsupported integration."
+            )
         if "wokwi_board_id" not in mapping:
             raise CatalogError("board.wokwi_board_id is required and may be null.")
         wokwi_board_id = mapping["wokwi_board_id"]
@@ -486,7 +515,9 @@ class Catalog:
             CatalogError: If two records share the same component identifier
                 and framework release.
         """
-        ordered = tuple(sorted(components, key=lambda item: (item.id, item.framework_release)))
+        ordered = tuple(
+            sorted(components, key=lambda item: (item.id, item.framework_release))
+        )
         pairs = [(component.id, component.framework_release) for component in ordered]
         if len(pairs) != len(set(pairs)):
             raise CatalogError("Catalog contains a duplicate component/release pair.")
@@ -508,7 +539,10 @@ class Catalog:
                 component record is invalid.
         """
         mapping = _object(value, "catalog document")
-        if type(mapping.get("schema_version")) is not int or mapping["schema_version"] != 1:
+        if (
+            type(mapping.get("schema_version")) is not int
+            or mapping["schema_version"] != 1
+        ):
             raise CatalogError("Unsupported catalog schema version.")
         entries = mapping.get("components")
         if not isinstance(entries, list):
@@ -542,7 +576,10 @@ class BoardProfileCatalog:
                 identifier constraint is invalid.
         """
         mapping = _object(value, "board-profile document")
-        if type(mapping.get("schema_version")) is not int or mapping["schema_version"] != 1:
+        if (
+            type(mapping.get("schema_version")) is not int
+            or mapping["schema_version"] != 1
+        ):
             raise CatalogError("Unsupported board-profile schema version.")
         entries = mapping.get("board_profiles")
         if not isinstance(entries, list):

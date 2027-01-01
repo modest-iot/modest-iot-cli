@@ -1,8 +1,8 @@
 # Test Plan
 
-> **Status:** This plan covers both implemented behavior and future `miot` capabilities. The repository has an installable CLI, a pytest suite configured in `pyproject.toml`, and a GitHub Actions workflow that runs the suite on Python 3.12 and 3.14. Product capabilities and their target-support claims remain gated by the evidence described below. The runtime baseline is Python 3.12+, with Typer at the CLI boundary and Jinja2 for templates.
+> **Status:** This plan covers both implemented behavior and future `miot` capabilities. The repository has an installable CLI, a pytest suite configured in `pyproject.toml`, and a GitHub Actions workflow that runs the suite on Python 3.12 and 3.14. One exact Arduino CLI target is supported by the evidence below; all broader target-support claims remain gated. The runtime baseline is Python 3.12+, with Typer at the CLI boundary and Jinja2 for templates.
 
-This plan describes how implementation will be validated against the [user stories](user-stories.md), [CLI and JSON contract](cli-contract.md), and [compatibility matrix](compatibility-matrix.md). It does not claim that any candidate framework, board, integration, component, simulator scenario, or generated project is supported.
+This plan describes how implementation will be validated against the [user stories](user-stories.md), [CLI and JSON contract](cli-contract.md), and [compatibility matrix](compatibility-matrix.md). It does not generalize the exact evidence-backed status-indicator selection to other releases, boards, integrations, components, simulator scenarios, or generated projects.
 
 ## Planned test levels
 
@@ -11,9 +11,11 @@ Use the narrowest level that proves the contract, then add higher-level coverage
 | Level | Scope and intended checks |
 |---|---|
 | Unit | Pure request mapping, release resolution, metadata and manifest validation, compatibility decisions, configuration/dependency/resource rules, doctor check selection, and guidance-pack matching. Keep these tests independent of the CLI process and real external tools. |
-| CLI | Exercise the future Typer command boundary for help and parsing, pre-dispatch input errors, dispatched results, JSON schema/version, stdout/stderr separation, and exit-code mapping. Use the CLI test runner rather than invoking a packaged executable unless validating a release artifact. |
+| CLI | Exercise the Typer command boundary for implemented help, catalog, and `init` validation/generation plus future commands; cover parsing, pre-dispatch input errors, dispatched results, JSON schema/version, stdout/stderr separation, and exit-code mapping. Use the CLI test runner rather than invoking a packaged executable unless validating a release artifact. |
 | Contract and fixture | Validate catalog, manifest, guidance-pack, and JSON payloads against their documented schemas; verify deterministic ordering and generated-file expectations from reviewed fixtures. Treat fixture changes as contract changes that require review. |
-| Temporary-filesystem integration | Use isolated temporary directories to verify generated layouts, destination conflicts, no writes on rejected requests, writer rollback/failure outcomes, and guidance ownership/hash updates without touching a developer project. |
+| Static analysis and formatting | Run `python -m ruff check .` and `python -m ruff format --check .` in CI to catch lint and formatting regressions. |
+| Static source documentation | Run the pytest AST check over `src/modest_iot_cli/` and require non-empty docstrings for every package module, class, and synchronous or asynchronous function/method. Review docstring accuracy and completeness for parameters, return values, exceptions, and side effects where applicable. |
+| Temporary-filesystem integration | Use isolated temporary directories to verify writer mechanics, destination conflicts, no writes on rejected requests, rollback/failure outcomes, and guidance ownership/hash updates without touching a developer project. The exact status-indicator layout has a reviewed positive fixture; other generated layouts remain gated on evidence and templates. |
 | Packaging and platform release | Build and install the actual distribution artifact and run smoke checks on each native operating system or installation channel that the release claims to support. Add these checks only when such a channel/platform claim is made; they are not substitutes for behavioral tests. |
 
 Install the package and test dependencies with `python -m pip install -e ".[test]"`, then run the suite with `python -m pytest`. CI checks the minimum Python version and the current latest supported version; update the workflow matrix when the supported Python range changes.
@@ -24,14 +26,14 @@ Install the package and test dependencies with `python -m pip install -e ".[test
 - **Metadata and manifest fixtures:** Keep schema-valid and schema-invalid catalog and `miot-project.json` examples, including exact enum/nullability boundaries, versioned component definitions, dependencies, configuration schemas, resource requirements, and evidence references. A fixture labeled as a valid example is not support evidence unless separately reviewed for that exact target.
 - **Guidance fixtures:** Cover each supported scope shape, pack provenance/version, compatible and ambiguous lookup, no-match cases, initial file creation, unchanged managed files, modified/user-owned conflicts, and write failures with affected paths.
 - **Doctor fixtures:** Supply fake manifest-reader outcomes and deterministic probe/check results for required, optional, irrelevant, unavailable, and failing checks. Unit and CLI tests must not depend on installed toolchains or connected hardware.
-- **Generated-project fixtures:** Use isolated temporary destinations and expected file trees for layout, rendering, collision, and rollback behavior. Synthetic inputs may verify generic rendering mechanics, but a positive supported-target generation case requires a separately reviewed, evidence-backed fixture for the exact framework release, board, and build integration, including the applicable component and template bindings.
+- **Generated-project fixtures:** Use isolated temporary destinations and expected file trees for layout, rendering, collision, and rollback behavior. The status-indicator snapshot at `tests/fixtures/generated/arduino_cli_esp32_devkit_v1_status_indicator/` is the positive fixture for the exact release, board, integration, component, and template documented in the [compatibility evidence](compatibility-evidence/arduino-cli-esp32-devkit-v1-v2.1.0.md); synthetic files remain writer-mechanics tests only.
 - **External validation evidence:** Keep metadata eligibility, toolchain compilation, simulator execution, physical-hardware behavior, and electrical safety as distinct claims with distinct evidence. Passing metadata or generated-file tests does not establish that the toolchain builds, the simulator runs, hardware behaves correctly, or a design is electrically safe.
 
-Until an exact target fixture passes its review gate, candidate combinations should be covered by rejection behavior or isolated synthetic rules—not presented as positive support tests. The compatibility matrix remains the authority for current support status.
+Only the exact selection documented in the compatibility evidence is a positive support case. Other candidate combinations should be covered by rejection behavior or isolated synthetic rules—not presented as positive support tests. The compatibility matrix remains the authority for current support status.
 
 ## Acceptance-criterion traceability
 
-`AC-n` numbers below follow the criterion order in each user story. Keep these references aligned with [user-stories.md](user-stories.md) when criteria are edited. A positive target-specific row is gated on a reviewed fixture for the exact release, board, and integration; the current matrix has no such `miot`-validated target.
+`AC-n` numbers below follow the criterion order in each user story. Keep these references aligned with [user-stories.md](user-stories.md) when criteria are edited. The exact status-indicator target has a reviewed fixture and build evidence; all other target-specific rows remain gated on equivalent evidence.
 
 ### Cross-cutting CLI and data-contract cases
 
@@ -50,20 +52,20 @@ Until an exact target fixture passes its review gate, candidate combinations sho
 |---|---|---|---|
 | US-01 AC-1 | Missing target-required input is identified, operation does not wait for input, and no project is created. | CLI; temporary-filesystem integration | Typer CLI test input omitting each required option in turn; empty destination directory. |
 | US-01 AC-2 | An out-of-contract option value is identified and is never silently substituted. | CLI | Invalid enum-token and unknown-option invocations; assert input-error status and stderr behavior. |
-| US-01 AC-3 | A complete recognized selection is accepted only with verified support evidence for the selected release and full selection. | Unit; contract/fixture; release gate | Positive case only after the exact release/board/integration evidence fixture is reviewed; synthetic policy inputs test decision mechanics only. |
+| US-01 AC-3 | A complete recognized selection is accepted only with verified support evidence for the selected release and full selection. | Unit; contract/fixture; release gate | The status-indicator selection is the positive case; synthetic policy inputs test other decision mechanics only. |
 | US-01 AC-4 | Recognized but incompatible combinations return the incompatible dimensions and leave no partial project. | Unit; CLI; temporary-filesystem integration | Unsupported-combination metadata and an empty temporary destination; assert rejection result and no writes. |
-| US-01 AC-5 | Candidate rows are not represented as supported until generated output is validated for that exact release, board, and integration. | Documentation/release gate | Compatibility-matrix review plus the exact generated-output evidence bundle; no positive candidate fixture is currently available. |
+| US-01 AC-5 | Candidate rows are not represented as supported until generated output is validated for that exact release, board, and integration. | Documentation/release gate | Compatibility-matrix review plus the exact status-indicator generated-output and compilation evidence; every other candidate remains unverified. |
 
 ### US-02 — Generate a project from a validated request
 
 | Criterion | Planned assertion | Level | Fixture or environment |
 |---|---|---|---|
 | US-02 AC-1 | `connectivity=none` produces no connectivity driver or connectivity configuration. | Temporary-filesystem integration | Reviewed positive target fixture when available, with connectivity explicitly absent; inspect generated tree and contents. |
-| US-02 AC-2 | Each claimed layout has the required Arduino sketch or PlatformIO manifest/source, a manifest recording edition/integration/board, and separate device/connectivity roles. | Contract/fixture; temporary-filesystem integration | Golden tree and manifest fixture for each exact evidence-backed target; synthetic inputs may test generic mechanics but not target support. |
-| US-02 AC-3 | Generated code uses only release- and target-verified CQRS, scheduler, heap, and public API patterns that apply. | Contract/fixture; release gate | Reviewed API/pattern references and generated-source fixture for the exact release and target; omit the positive case when evidence is absent. |
+| US-02 AC-2 | Each claimed layout has the required Arduino sketch or PlatformIO manifest/source, a manifest recording edition/integration/board, and separate device/connectivity roles. | Contract/fixture; temporary-filesystem integration | The golden Arduino CLI status-indicator project verifies its sketch and manifest; other layout claims require their own exact evidence-backed fixtures. |
+| US-02 AC-3 | Generated code uses only release- and target-verified CQRS, scheduler, heap, and public API patterns that apply. | Contract/fixture; release gate | The generated sketch is reviewed against the upstream `v2.1.0` status-indicator example; do not infer other component APIs from it. |
 | US-02 AC-4 | Destination collisions follow policy, preserve user-owned files, and rejected requests leave no partial project. | Temporary-filesystem integration | Temporary destination with existing user files and collision variants; assert retained bytes and staged/rollback outcomes. |
 | US-02 AC-5 | Generated verification metadata does not claim build or hardware qualification when neither occurred. | Contract/fixture; temporary-filesystem integration | Generated manifest/output fixture without build or hardware evidence; assert absence of unsupported qualification claims. |
-| US-02 AC-6 | Verified Wokwi output references expected build products and selected board/components; unverified scenarios emit neither Wokwi file. | Contract/fixture; temporary-filesystem integration | Evidence-backed scenario/build-output fixture for positive files; unmapped scenario fixture and empty temporary destination for rejection. |
+| US-02 AC-6 | Verified Wokwi output references expected build products and selected board/components; unverified simulator scenarios and IDE overlays are rejected without project writes. | Contract/fixture; temporary-filesystem integration | Evidence-backed scenario/build-output fixture for positive files; unverified simulator and IDE options with an empty temporary destination. |
 
 ### US-03 — Select device components
 

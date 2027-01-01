@@ -1,8 +1,8 @@
-# Planned CLI and JSON Contract
+# CLI and JSON Contract
 
-> **Status:** This is the CLI interface contract; the CLI foundation and `miot catalog` are implemented, while `init`, `doctor`, `agent sync`, and `docs` remain planned. There is no supported CLI release or validated project-generation target. Product behavior remains governed by the [user stories](user-stories.md), and supported project combinations by the [compatibility matrix](compatibility-matrix.md).
+> **Status:** The CLI foundation, `miot catalog`, fail-closed `miot init` validation, and one exact generated project selection are implemented. Only Arduino `v2.1.0` + `arduino-cli` + DOIT ESP32 DEVKIT V1 + `actuator.status_indicator_led` is supported; other selections are rejected. `doctor`, `agent sync`, and `docs` remain planned, and there is no supported CLI release. Product behavior remains governed by the [user stories](user-stories.md), and supported project combinations by the [compatibility matrix](compatibility-matrix.md).
 
-This document defines command syntax, input rules, process exit codes, and the stable JSON result shape. It does not claim that any edition, integration, board, component, guidance pack, or generated project is supported. A recognized option value can still be rejected by compatibility validation; the bundled catalog currently contains no evidence-verified supported components.
+This document defines command syntax, input rules, process exit codes, and the stable JSON result shape. It does not generalize support beyond the exact status-indicator selection above. A recognized option value can still be rejected by compatibility validation; the bundled catalog contains only the component entry participating in that exact verified selection. Synthetic writer fixtures remain distinct from the reviewable positive generated-project fixture.
 
 ## Invocation rules
 
@@ -39,6 +39,13 @@ miot agent sync [-h | --help]
 miot docs [-h | --help]
 ```
 
+`miot init` validates all selections before writing. It generates a project only for the exact evidence-backed Arduino CLI status-indicator selection; every other selection remains unsupported or unverified and is rejected without creating files. See the [compatibility evidence](compatibility-evidence/arduino-cli-esp32-devkit-v1-v2.1.0.md).
+
+```text
+miot init status-indicator --edition arduino --build-integration arduino-cli \
+  --board board.esp32-devkit-v1 --actuator actuator.status_indicator_led
+```
+
 ### `miot init`
 
 ```text
@@ -57,18 +64,18 @@ miot init NAME
 
 | Input | Requiredness and values | Meaning |
 |---|---|---|
-| `NAME` | Required; non-empty single path segment | Creates the project at `<working-directory>/<NAME>`. Separators, `.` and `..` are rejected. |
+| `NAME` | Required; non-empty single path segment | Requests a project at `<working-directory>/<NAME>`. Separators, `.` and `..` are rejected. Files are created only after the complete selection passes compatibility and a matching reviewed template is available. |
 | `--edition` | Required: `arduino` or `esp-idf` | Selects the framework edition. A recognized edition is not evidence that a combination is supported. |
-| `--build-integration` | Required: `arduino-cli`, `platformio`, `esp-idf`, or `cmake` | Selects the build workflow. The matrix currently treats Arduino CLI and PlatformIO as unverified candidates, marks native ESP-IDF as upstream in development and not yet `miot`-supported, and rejects generic `cmake` in Phase 1. `esp-idf` means the ESP-IDF-managed project/build workflow (including its CMake use); it is not an alias for arbitrary CMake. |
+| `--build-integration` | Required: `arduino-cli`, `platformio`, `esp-idf`, or `cmake` | Selects the build workflow. Only the exact status-indicator Arduino CLI selection in the matrix is supported; other Arduino CLI and PlatformIO selections are unverified, native ESP-IDF is upstream in development, and generic `cmake` is rejected in Phase 1. `esp-idf` means the ESP-IDF-managed project/build workflow (including its CMake use); it is not an alias for arbitrary CMake. |
 | `--board` | Required: `BOARD_ID` | Selects the canonical board identifier; it is not an integration-specific target ID. |
 | `--sensor` | Repeatable; defaults to none | Adds one sensor component. The supplied order is preserved. |
 | `--actuator` | Repeatable; defaults to none | Adds one actuator component. The supplied order is preserved. |
 | `--connectivity` | Optional; defaults to `none` | Selects one connectivity component or explicitly selects none; `none` is a reserved literal, not a component ID. |
-| `--ide` | Optional: `arduino-ide` or `clion` | Adds an IDE preference; it does not select or change the build integration. |
-| `--simulator` | Optional: `wokwi` | Requests a simulator overlay, which is accepted only with verified metadata for the exact selection. |
-| `--config` | Repeatable; defaults to no explicit values | Supplies a component configuration value as `COMPONENT_ID.KEY=JSON_SCALAR`. `JSON_SCALAR` is one JSON string, number (including integer), or boolean (not `null`, an array, or an object). The parser splits at the first `=` and the final `.` before it; component ID and key must be non-empty, component IDs must not contain `=`, and configuration keys must not contain `.`, so dotted component IDs remain unambiguous. The catalog schema validates whether the key is declared and the value has its declared type. |
+| `--ide` | Optional: `arduino-ide` or `clion` | Adds an IDE preference; it does not select or change the build integration. No IDE workflow is currently verified, so requests specifying either value are rejected before project files are written. |
+| `--simulator` | Optional: `wokwi` | Requests a simulator overlay, which is rejected unless a verified scenario exists for the exact selection; no scenario is currently available. |
+| `--config` | Repeatable; defaults to no explicit values | Supplies a component configuration value as `COMPONENT_ID.KEY=JSON_SCALAR`. `JSON_SCALAR` is one JSON string, number (including integer), or boolean (not `null`, an array, or an object). The parser splits at the first `=` and the final `.` before it; component ID and key must be non-empty, component IDs must not contain `=`, and configuration keys must not contain `.`, so dotted component IDs remain unambiguous. The current implementation parses valid scalar assignments but rejects them as `invalid_component_configuration` until typed catalog validation is implemented. |
 
-Component IDs must be unique across sensor, actuator, and connectivity selections. A repeated selected ID or repeated configuration key for the same component is a malformed request and fails before dispatch. Invalid `--config` syntax or a non-scalar/invalid JSON value is likewise a pre-dispatch input error. Catalog-dependent failures are dispatched: `unknown_component` applies only when an ID explicitly selected by `--sensor`, `--actuator`, or `--connectivity` is absent from the catalog. `invalid_component_configuration` applies when `--config` refers to an ID that was not selected, or when it refers to a selected catalog component with an undeclared key or a scalar that does not match the catalog-declared type. A `--config` reference to an unselected ID produces only `invalid_component_configuration`, even if that ID is also absent from the catalog; it does not independently produce `unknown_component`. Configuration values are not echoed in errors. Catalog defaults may satisfy required fields, but the CLI does not invent values. Compatibility, dependencies, resource conflicts, and all other metadata constraints are evaluated before any destination file is written.
+Component IDs must be unique across sensor, actuator, and connectivity selections. A repeated selected ID or repeated configuration key for the same component is a malformed request and fails before project writes. Invalid `--config` syntax or a non-scalar/invalid JSON value is likewise an input error. For the completed contract, `unknown_component` applies only when an explicitly selected component is absent from the catalog, and `invalid_component_configuration` applies to unselected references, undeclared keys, or values with the wrong catalog-declared type. The current implementation rejects any syntactically valid configuration as `invalid_component_configuration` because typed metadata validation belongs to the later compatibility-expansion work. Configuration values are not echoed in errors. Catalog defaults may satisfy required fields, but the CLI does not invent values. Compatibility, dependencies, resource conflicts, and all other metadata constraints are evaluated before any destination file is written.
 
 ### `miot catalog`
 
@@ -76,7 +83,7 @@ Component IDs must be unique across sensor, actuator, and connectivity selection
 miot catalog [--json]
 ```
 
-Lists catalog entries that are actually available as supported entries in the installed metadata. The JSON form uses the `catalog` result defined below; an empty catalog is a successful result with an empty `components` array.
+Lists catalog entries that are actually available as supported entries in the installed metadata. The JSON form uses the `catalog` result defined below; currently it lists only `actuator.status_indicator_led`. An empty catalog remains a successful result with an empty `components` array if no evidence-backed entries are bundled.
 
 ### `miot doctor`
 
@@ -154,7 +161,7 @@ All field names below are exact JSON names. Enum-like values are lowercase `snak
 |---|---|---|
 | `init` | `generated` | `written_paths: string[]` — all written paths relative to the project root. |
 | `init` | `compatibility_rejected` | `violations: {code: string, message: string, selection_paths: string[]}[]`. Each violation identifies the rejected selection path(s); `violations` is non-empty. |
-| `init` | `destination_conflict_rejected` | `destination_conflicts: string[]` — non-empty paths relative to the project root; no files are written. |
+| `init` | `destination_conflict_rejected` | `destination_conflicts: string[]` — non-empty paths relative to the project root; `.` denotes an existing empty root; no files are written. |
 | `init` | `generation_failed` | `diagnostic: {stage: string, message: string, affected_paths: string[], rollback_completed: boolean|null}`. `rollback_completed` is `null` if destination mutation never began. |
 | `catalog` | `catalog` | `components: Component[]`, as defined below. |
 | `doctor` | `doctor` | `diagnostics: Diagnostic[]`, as defined below. |

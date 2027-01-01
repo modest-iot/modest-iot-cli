@@ -165,11 +165,14 @@ def test_board_profile_validates_integration_target_metadata() -> None:
 
 def test_board_profile_catalog_validates_version_and_duplicate_ids() -> None:
     profile = board_mapping()
-    assert len(
-        BoardProfileCatalog.from_mapping(
-            {"schema_version": 1, "board_profiles": [profile]}
-        ).profiles
-    ) == 1
+    assert (
+        len(
+            BoardProfileCatalog.from_mapping(
+                {"schema_version": 1, "board_profiles": [profile]}
+            ).profiles
+        )
+        == 1
+    )
     with pytest.raises(CatalogError):
         BoardProfileCatalog.from_mapping(
             {"schema_version": True, "board_profiles": [profile]}
@@ -185,7 +188,10 @@ def test_catalog_is_sorted_and_rejects_duplicate_component_release_pairs() -> No
     second = Component.from_mapping(component_mapping("a.sensor"))
     catalog = Catalog([first, second])
 
-    assert [component.id for component in catalog.components] == ["a.sensor", "z.sensor"]
+    assert [component.id for component in catalog.components] == [
+        "a.sensor",
+        "z.sensor",
+    ]
     with pytest.raises(CatalogError, match="duplicate"):
         Catalog([first, first])
 
@@ -198,7 +204,9 @@ def test_compatibility_rejects_unknown_component_and_unverified_target() -> None
     )
 
     unknown = policy.evaluate(
-        ProjectSelection("arduino", "v2.1.0", "arduino_cli", "board.fixture", ("missing",))
+        ProjectSelection(
+            "arduino", "v2.1.0", "arduino_cli", "board.fixture", ("missing",)
+        )
     )
     unverified = policy.evaluate(
         ProjectSelection(
@@ -221,7 +229,9 @@ def test_compatibility_rejects_board_or_integration_without_mapped_target() -> N
         ProjectSelection("arduino", "v2.1.0", "platformio", "board.fixture", ())
     )
 
-    assert {violation.code for violation in violations} == {"build_target_id_not_configured"}
+    assert {violation.code for violation in violations} == {
+        "build_target_id_not_configured"
+    }
 
 
 def test_support_evidence_requires_a_complete_exact_selection() -> None:
@@ -249,23 +259,26 @@ def test_support_evidence_requires_a_complete_exact_selection() -> None:
     assert any(violation.code == "unsupported_selection" for violation in violations)
 
 
-def test_catalog_command_returns_empty_success_for_no_verified_entries() -> None:
+def test_catalog_command_lists_the_evidence_verified_component() -> None:
     result = runner.invoke(app, ["catalog", "--json"])
 
     assert result.exit_code == 0
     assert result.stderr == ""
-    assert json.loads(result.stdout) == {
-        "schema_version": 1,
-        "command": "catalog",
-        "result": {"kind": "catalog", "components": []},
-    }
+    payload = json.loads(result.stdout)
+    assert payload["schema_version"] == 1
+    assert payload["command"] == "catalog"
+    assert payload["result"]["kind"] == "catalog"
+    assert [item["id"] for item in payload["result"]["components"]] == [
+        "actuator.status_indicator_led"
+    ]
+    assert payload["result"]["components"][0]["framework_release"] == "v2.1.0"
 
 
-def test_catalog_human_output_explains_empty_verified_catalog() -> None:
+def test_catalog_human_output_lists_the_evidence_verified_component() -> None:
     result = runner.invoke(app, ["catalog"])
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "No evidence-verified supported components are currently available.\n"
+        "actuator.status_indicator_led (actuator) — Status Indicator LED\n"
     )
     assert result.stderr == ""

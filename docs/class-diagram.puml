@@ -130,6 +130,7 @@ package "scaffolding" as Project {
     framework_release: FrameworkRelease
     board_id: BoardId
     build_integration: BuildIntegration
+    component_ids: frozenset[ComponentId]
     ide: IDEKind | None
     source: str
     version: str
@@ -315,13 +316,13 @@ package "scaffolding" as Project {
     find_by_id(board_id: BoardId, framework_release: FrameworkRelease) -> BoardProfile | None
   }
   class VersionedCompatibilityEvidenceAdapter <<adapter>> {
-    find_for_selection(framework_edition: FrameworkEdition, framework_release: FrameworkRelease, board_id: BoardId, build_integration: BuildIntegration, ide: IDEKind | None) -> CompatibilityEvidence | None
+    find_for_selection(framework_edition: FrameworkEdition, framework_release: FrameworkRelease, board_id: BoardId, build_integration: BuildIntegration, component_ids: frozenset[ComponentId], ide: IDEKind | None) -> CompatibilityEvidence | None
   }
   class ComponentCatalogReaderAdapter <<adapter>> {
     find_by_ids(component_ids: tuple[ComponentId, ...], framework_release: FrameworkRelease) -> tuple[ComponentSummary, ...]
   }
   interface CompatibilityEvidenceReader <<boundary contract, Protocol>> {
-    find_for_selection(framework_edition: FrameworkEdition, framework_release: FrameworkRelease, board_id: BoardId, build_integration: BuildIntegration, ide: IDEKind | None) -> CompatibilityEvidence | None
+    find_for_selection(framework_edition: FrameworkEdition, framework_release: FrameworkRelease, board_id: BoardId, build_integration: BuildIntegration, component_ids: frozenset[ComponentId], ide: IDEKind | None) -> CompatibilityEvidence | None
   }
   interface ComponentCatalogReader <<boundary contract, Protocol>> {
     find_by_ids(component_ids: tuple[ComponentId, ...], framework_release: FrameworkRelease) -> tuple[ComponentSummary, ...]
@@ -379,7 +380,7 @@ package "scaffolding" as Project {
   InitializeProjectCommandHandler ..> ProjectGenerationResult : handles command
   ProjectGenerationCoordinator ..> ComponentCatalogReader : loads summaries for selected release; read errors map to METADATA_LOADING
   ProjectGenerationCoordinator ..> BoardProfileReader : loads board profile for selected release; read errors map to METADATA_LOADING
-  ProjectGenerationCoordinator ..> CompatibilityEvidenceReader : loads versioned evidence for selected edition, release, board, integration, and optional IDE; read errors map to METADATA_LOADING
+  ProjectGenerationCoordinator ..> CompatibilityEvidenceReader : loads versioned evidence for selected edition, release, board, integration, component set, and optional IDE; read errors map to METADATA_LOADING
   ProjectGenerationCoordinator ..> CompatibilityPolicy : validates before planning
   ProjectGenerationCoordinator ..> ProjectGenerationResult : reports outcome
   ProjectGenerationCoordinator ..> ProjectGenerationFailed : reports operational failures
