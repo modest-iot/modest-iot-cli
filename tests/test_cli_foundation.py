@@ -1,5 +1,7 @@
 import json
+import tomllib
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -36,6 +38,25 @@ def test_invocation_without_command_displays_help_without_dispatching() -> None:
     assert result.exit_code == ExitCode.SUCCESS
     assert "Usage:" in result.output
     assert '"schema_version"' not in result.output
+
+
+def test_root_version_matches_project_metadata_without_dispatching() -> None:
+    project = tomllib.loads(
+        (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    )
+
+    result = runner.invoke(app, ["--version"])
+
+    assert result.exit_code == ExitCode.SUCCESS
+    assert result.output.strip() == f"miot {project['project']['version']}"
+
+
+def test_root_version_short_option_is_supported() -> None:
+    result = runner.invoke(app, ["-V"])
+
+    assert result.exit_code == ExitCode.SUCCESS
+    assert result.output.startswith("miot ")
+    assert "Usage:" not in result.output
 
 
 def test_unknown_option_is_a_pre_dispatch_input_error() -> None:
