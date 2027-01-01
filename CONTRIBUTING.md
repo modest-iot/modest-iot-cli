@@ -37,10 +37,12 @@ Use Git Flow Helper for Git Flow branch operations, following these branch roles
 
 - `main` contains released code; `develop` is the integration branch.
 - Start `feature/<description>` and `bugfix/<description>` branches from `develop`, then finish them back into `develop`.
-- Start `release/<version>` branches from `develop`; finish releases into both `main` and `develop`, and tag the release on `main`.
+- Start `release/<version>` branches from `develop`; finish releases into both `main` and `develop`, and tag the release on `main` as `vX.Y.Z`.
 - Start `hotfix/<description>` branches from `main`; finish hotfixes into both `main` and `develop`.
 
 Use the helper’s corresponding start/finish operations rather than bypassing these routes. If its configured branch names or behavior differ, confirm the project configuration with a maintainer before starting or finishing a flow branch.
+
+Pushing the `vX.Y.Z` tag on `main` triggers the automated GitHub Release workflow, which verifies the release, builds and smoke-tests the Python distributions, and attaches them with the matching changelog section. See the [release process](docs/release.md) for the checklist.
 
 ## Development and verification
 
@@ -53,7 +55,7 @@ python -m ruff check .
 python -m ruff format --check .
 ```
 
-GitHub Actions runs the suite on Python 3.12 and 3.14 and runs Ruff lint and format checks for pushes and pull requests targeting `develop` or `main`; the suite includes an AST-based check for package docstring coverage. The [implementation-facing test plan](docs/test-plan.md) maps product acceptance criteria to tests and release gates, including checks for capabilities that are still planned. Python code documentation follows PEP 257.
+GitHub Actions runs the suite on Python 3.12 and 3.14 and runs Ruff lint and format checks for pushes to `develop`, `main`, and `release/*`, and pull requests targeting `develop` or `main`; the suite includes an AST-based check for package docstring coverage. The [implementation-facing test plan](docs/test-plan.md) maps product acceptance criteria to tests and release gates, including checks for capabilities that are still planned. Python code documentation follows PEP 257.
 
 ## Pull request expectations
 
