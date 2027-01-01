@@ -6,15 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Changed
-
-- Evolved the class diagram into synchronized implemented and planned-target views, and aligned the architecture guidance with that role.
-
 ## [0.1.0] - 2027-01-01
 
 ### Added
 
-- Root-level `miot --version` and `miot -V` options that report the installed package version; both aliases are also exercised by release-artifact smoke checks.
+- Root-level `miot --version` and `miot -V` options that report the installed package version; release-artifact smoke checks compare both aliases with installed distribution metadata.
 - `miot init` generation for the exact Arduino `v2.1.0` / Arduino CLI / DOIT ESP32 DEVKIT V1 status-indicator selection, with no-overwrite staged writes and rollback handling; other selections and IDE/simulator overlays without exact evidence remain rejected. Compilation evidence does not establish physical-device qualification.
 - Tag-triggered GitHub Release automation using the ecosystem `vX.Y.Z` convention; it verifies the tagged package version, builds and smoke-tests wheel and source distributions, and attaches them with the matching changelog section.
 - Ruff lint and format checks in GitHub Actions, with local contributor commands.
@@ -29,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Evolved the class diagram into synchronized implemented and planned-target views, and aligned the architecture guidance with that role.
 - Expanded Python package docstrings to describe module, class, and callable behavior, including parameters, return values, exceptions, and side effects where applicable.
 - Corrected project-state and ADR coverage descriptions, and aligned the provisional compatibility evidence model with exact component-set matching.
 - Clarified the `0.1.0` preview status and the limited platform scope of package-install verification.
