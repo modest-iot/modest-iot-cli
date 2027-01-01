@@ -33,7 +33,7 @@ records the resolved framework release and selected target.
 - Framework library manifest: [`v2.1.0` library metadata](https://github.com/modest-iot/modest-iot-nano-framework/blob/v2.1.0/library.properties).
 - Board target: Espressif Arduino-ESP32 core `4.0.0`; local `arduino-cli board listall` resolves the named board to `esp32:esp32:esp32doit-devkit-v1`.
 - Build command: `arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 .` from the generated project, with Arduino CLI `1.6.1`, the Espressif core `4.0.0`, and the framework library `2.1.0` installed.
-- Build outcome: passed. The compiler reported 1,093,392 bytes of program storage (83% of 1,310,720 bytes) and 50,668 bytes of global memory (15% of 327,680 bytes).
+- Build outcome: passed. The compiler reported 1,093,396 bytes of program storage (83% of 1,310,720 bytes) and 50,668 bytes of global memory (15% of 327,680 bytes).
 
 This is generated-output and compilation evidence only. No physical board was
 qualified; `miot` does not replace Arduino CLI or guarantee hardware behavior.
