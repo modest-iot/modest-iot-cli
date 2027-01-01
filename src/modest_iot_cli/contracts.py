@@ -66,7 +66,9 @@ class CommandRequest:
         if not isinstance(self.inputs, Mapping) or any(
             not isinstance(key, str) for key in self.inputs
         ):
-            raise ContractError("Command request inputs must be an object with string keys.")
+            raise ContractError(
+                "Command request inputs must be an object with string keys."
+            )
 
 
 _RESULT_KINDS = {
@@ -148,7 +150,9 @@ def serialize_result(result: CommandResult) -> str:
             separators=(",", ":"),
         )
     except (TypeError, ValueError) as error:
-        raise ResultContractError("Command result contains a non-JSON value.") from error
+        raise ResultContractError(
+            "Command result contains a non-JSON value."
+        ) from error
     return f"{encoded}\n"
 
 
@@ -232,7 +236,9 @@ class ProjectManifest:
         )
         missing = [field for field in fields if field not in value]
         if missing:
-            raise ProjectManifestError("Project manifest is missing required properties.")
+            raise ProjectManifestError(
+                "Project manifest is missing required properties."
+            )
         return cls(**{field: value[field] for field in fields})  # type: ignore[arg-type]
 
     @classmethod
@@ -287,4 +293,6 @@ def _validate_optional_identifier(
             f"Project manifest property {name} must be a non-empty string or null."
         )
     if allowed is not None and value not in allowed:
-        raise ProjectManifestError(f"Project manifest property {name} has an invalid value.")
+        raise ProjectManifestError(
+            f"Project manifest property {name} has an invalid value."
+        )
