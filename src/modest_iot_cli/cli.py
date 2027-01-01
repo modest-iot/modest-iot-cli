@@ -6,12 +6,15 @@ consistent. This module does not claim support for targets lacking reviewed
 generated-output evidence.
 """
 
+from pathlib import Path
+
 import typer
 
 from .catalog import CatalogError
 from .compatibility import load_default_compatibility_policy
 from .contracts import CommandName, CommandResult, ExitCode, write_input_error, write_result
-from .releases import ReleaseResolutionError
+from .releases import ReleaseResolutionError, load_default_release_map
+from .scaffolding import ProjectRequest, ProjectRequestError, initialize_project
 
 app = typer.Typer(
     name="miot",
@@ -36,6 +39,102 @@ def root(ctx: typer.Context) -> None:
     """
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
+
+
+@app.command("init")
+def init_command(
+    name: str,
+    edition: str = typer.Option(..., "--edition"),
+    build_integration: str = typer.Option(..., "--build-integration"),
+    board: str = typer.Option(..., "--board"),
+    sensor: list[str] | None = typer.Option(None, "--sensor"),
+    actuator: list[str] | None = typer.Option(None, "--actuator"),
+    connectivity: str | None = typer.Option(None, "--connectivity"),
+    ide: str | None = typer.Option(None, "--ide"),
+    simulator: str | None = typer.Option(None, "--simulator"),
+    config: list[str] | None = typer.Option(None, "--config"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Validate and, when reviewed templates exist, initialize a project.
+
+    Args:
+        name: Single path-segment project name.
+        edition: Public framework edition token.
+        build_integration: Public build-integration token.
+        board: Canonical board identifier.
+        sensor: Repeatable sensor component identifiers.
+        actuator: Repeatable actuator component identifiers.
+        connectivity: Connectivity identifier or the literal ``none``.
+        ide: Optional IDE preference; it does not change the build integration.
+        simulator: Optional simulator selection, accepted only with exact evidence.
+        config: Repeatable component configuration assignments.
+        json_output: Emit the schema-v1 result envelope when true.
+
+    Raises:
+        typer.Exit: With the documented input, operation, or success status.
+
+    Side Effects:
+        Currently performs validation only: no reviewed target template is
+        bundled, and the filesystem writer is reached only after compatibility
+        and template checks pass.
+    """
+    try:
+        request = ProjectRequest.from_cli(
+            name=name,
+            framework_edition=edition,
+            build_integration=build_integration,
+            board_id=board,
+            sensor_ids=sensor,
+            actuator_ids=actuator,
+            connectivity=connectivity,
+            ide=ide,
+            simulator=simulator,
+            configuration_options=config,
+        )
+    except ProjectRequestError as error:
+        exit_code = write_input_error(str(error))
+        raise typer.Exit(code=int(exit_code))
+
+    try:
+        framework_release = load_default_release_map().resolve(request.framework_edition)
+        policy = load_default_compatibility_policy()
+    except (CatalogError, ReleaseResolutionError) as error:
+        exit_code = write_input_error(str(error))
+        raise typer.Exit(code=int(exit_code))
+
+    result = initialize_project(
+        request,
+        framework_release,
+        policy,
+        Path.cwd(),
+    )
+    result_payload = result.result
+    if result_payload["kind"] == "compatibility_rejected":
+        violations = result_payload["violations"]
+        assert isinstance(violations, list)
+        human_output = "\n".join(
+            f"{item['code']}: {item['message']}"
+            for item in violations
+            if isinstance(item, dict)
+        )
+    elif result_payload["kind"] == "destination_conflict_rejected":
+        conflicts = result_payload["destination_conflicts"]
+        assert isinstance(conflicts, list)
+        human_output = "Destination conflicts: " + ", ".join(str(path) for path in conflicts)
+    elif result_payload["kind"] == "generation_failed":
+        diagnostic = result_payload["diagnostic"]
+        assert isinstance(diagnostic, dict)
+        human_output = str(diagnostic["message"])
+    else:
+        written_paths = result_payload["written_paths"]
+        assert isinstance(written_paths, list)
+        human_output = "Generated project files:\n" + "\n".join(
+            str(path) for path in written_paths
+        )
+
+    raise typer.Exit(
+        code=int(write_result(result, json_output=json_output, human_output=human_output))
+    )
 
 
 @app.command("catalog")
