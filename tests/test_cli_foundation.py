@@ -52,11 +52,14 @@ def test_root_version_matches_project_metadata_without_dispatching() -> None:
 
 
 def test_root_version_short_option_is_supported() -> None:
+    project = tomllib.loads(
+        (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    )
+
     result = runner.invoke(app, ["-V"])
 
     assert result.exit_code == ExitCode.SUCCESS
-    assert result.output.startswith("miot ")
-    assert "Usage:" not in result.output
+    assert result.output.strip() == f"miot {project['project']['version']}"
 
 
 def test_unknown_option_is_a_pre_dispatch_input_error() -> None:
