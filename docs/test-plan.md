@@ -1,6 +1,6 @@
 # Test Plan
 
-> **Status:** This is a plan for testing future `miot` implementation. The repository currently has no working CLI, automated test suite, test configuration, or CI; no commands in this document should be read as runnable today. The planned runtime baseline is Python 3.12+, with Typer at the CLI boundary and Jinja2 for templates.
+> **Status:** This plan covers both implemented behavior and future `miot` capabilities. The repository has an installable CLI, a pytest suite configured in `pyproject.toml`, and a GitHub Actions workflow that runs the suite on Python 3.12 and 3.14. Product capabilities and their target-support claims remain gated by the evidence described below. The runtime baseline is Python 3.12+, with Typer at the CLI boundary and Jinja2 for templates.
 
 This plan describes how implementation will be validated against the [user stories](user-stories.md), [CLI and JSON contract](cli-contract.md), and [compatibility matrix](compatibility-matrix.md). It does not claim that any candidate framework, board, integration, component, simulator scenario, or generated project is supported.
 
@@ -16,7 +16,7 @@ Use the narrowest level that proves the contract, then add higher-level coverage
 | Temporary-filesystem integration | Use isolated temporary directories to verify generated layouts, destination conflicts, no writes on rejected requests, writer rollback/failure outcomes, and guidance ownership/hash updates without touching a developer project. |
 | Packaging and platform release | Build and install the actual distribution artifact and run smoke checks on each native operating system or installation channel that the release claims to support. Add these checks only when such a channel/platform claim is made; they are not substitutes for behavioral tests. |
 
-Once implementation establishes test configuration and development dependencies, use a repeatable test runner on the declared Python 3.12 minimum. This document intentionally does not prescribe a runnable command or claim that a test runner is configured now.
+Install the package and test dependencies with `python -m pip install -e ".[test]"`, then run the suite with `python -m pytest`. CI checks the minimum Python version and the current latest supported version; update the workflow matrix when the supported Python range changes.
 
 ## Fixture and evidence policy
 
