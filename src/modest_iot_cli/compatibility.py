@@ -122,16 +122,22 @@ class SupportEvidence:
             not isinstance(component_id, str) or not component_id.strip()
             for component_id in component_ids
         ):
-            raise CatalogError("support evidence component_ids must be an array of identifiers.")
+            raise CatalogError(
+                "support evidence component_ids must be an array of identifiers."
+            )
         if len(set(component_ids)) != len(component_ids):
-            raise CatalogError("support evidence component_ids must not contain duplicates.")
+            raise CatalogError(
+                "support evidence component_ids must not contain duplicates."
+            )
         return cls(
             framework_edition=edition,
             framework_release=_non_empty_string(
                 value.get("framework_release"), "support evidence framework_release"
             ),
             build_integration=integration,
-            board_id=_non_empty_string(value.get("board_id"), "support evidence board_id"),
+            board_id=_non_empty_string(
+                value.get("board_id"), "support evidence board_id"
+            ),
             component_ids=tuple(sorted(component_ids)),
             generated_output_reference=_non_empty_string(
                 value.get("generated_output_reference"),
@@ -232,7 +238,9 @@ class CompatibilityPolicy:
             raise CatalogError("Support evidence contains duplicate exact selections.")
         self._support_evidence = evidence
 
-    def evaluate(self, selection: ProjectSelection) -> tuple[CompatibilityViolation, ...]:
+    def evaluate(
+        self, selection: ProjectSelection
+    ) -> tuple[CompatibilityViolation, ...]:
         """Evaluate a selection and return deterministic rejection reasons.
 
         Args:
@@ -298,7 +306,11 @@ class CompatibilityPolicy:
         for component_id in selection.component_ids:
             versions = self._components_by_id.get(component_id, ())
             component = next(
-                (item for item in versions if item.framework_release == selection.framework_release),
+                (
+                    item
+                    for item in versions
+                    if item.framework_release == selection.framework_release
+                ),
                 None,
             )
             if component is None:
@@ -324,7 +336,10 @@ class CompatibilityPolicy:
             incompatible_paths: list[str] = []
             if selection.framework_edition not in component.supported_editions:
                 incompatible_paths.append("framework_edition")
-            if selection.build_integration not in component.supported_build_integrations:
+            if (
+                selection.build_integration
+                not in component.supported_build_integrations
+            ):
                 incompatible_paths.append("build_integration")
             if selection.board_id not in component.supported_board_ids:
                 incompatible_paths.append("board")
@@ -333,7 +348,9 @@ class CompatibilityPolicy:
                     CompatibilityViolation(
                         "unsupported_selection",
                         f"Component {component_id} does not declare support for the full selected target.",
-                        tuple(sorted({f"components.{component_id}", *incompatible_paths})),
+                        tuple(
+                            sorted({f"components.{component_id}", *incompatible_paths})
+                        ),
                     )
                 )
                 structurally_resolved = False
@@ -345,7 +362,13 @@ class CompatibilityPolicy:
                 CompatibilityViolation(
                     "unsupported_selection",
                     "The exact generated-output selection has no reviewed support evidence.",
-                    ("framework_release", "framework_edition", "build_integration", "board", "components"),
+                    (
+                        "framework_release",
+                        "framework_edition",
+                        "build_integration",
+                        "board",
+                        "components",
+                    ),
                 )
             )
 
@@ -421,10 +444,14 @@ def _read_bundled_document(name: str) -> object:
         CatalogError: If the resource cannot be read or contains invalid JSON.
     """
     try:
-        source = files("modest_iot_cli").joinpath(f"data/{name}").read_text(encoding="utf-8")
+        source = (
+            files("modest_iot_cli").joinpath(f"data/{name}").read_text(encoding="utf-8")
+        )
         return json.loads(source)
     except (OSError, json.JSONDecodeError) as error:
-        raise CatalogError("Bundled compatibility metadata is unavailable or invalid.") from error
+        raise CatalogError(
+            "Bundled compatibility metadata is unavailable or invalid."
+        ) from error
 
 
 def load_default_compatibility_policy() -> CompatibilityPolicy:
@@ -437,7 +464,9 @@ def load_default_compatibility_policy() -> CompatibilityPolicy:
         CatalogError: If a bundled resource is missing, malformed, or violates
             its schema, including the verified-selection schema.
     """
-    component_catalog = Catalog.from_mapping(_read_bundled_document("components-v1.json"))
+    component_catalog = Catalog.from_mapping(
+        _read_bundled_document("components-v1.json")
+    )
     board_catalog = BoardProfileCatalog.from_mapping(
         _read_bundled_document("board-profiles-v1.json")
     )
