@@ -120,7 +120,9 @@ class ProjectRequest:
         try:
             edition = _EDITION_TOKENS[framework_edition]
         except (KeyError, TypeError) as error:
-            raise ProjectRequestError("--edition must be arduino or esp-idf.") from error
+            raise ProjectRequestError(
+                "--edition must be arduino or esp-idf."
+            ) from error
         try:
             integration = _INTEGRATION_TOKENS[build_integration]
         except (KeyError, TypeError) as error:
@@ -129,7 +131,9 @@ class ProjectRequest:
             ) from error
 
         board = _required_identifier(board_id, "--board")
-        sensors = tuple(_component_identifier(item, "--sensor") for item in sensor_ids or ())
+        sensors = tuple(
+            _component_identifier(item, "--sensor") for item in sensor_ids or ()
+        )
         actuators = tuple(
             _component_identifier(item, "--actuator") for item in actuator_ids or ()
         )
@@ -138,7 +142,11 @@ class ProjectRequest:
         else:
             connectivity_id = _component_identifier(connectivity, "--connectivity")
 
-        selected_ids = (*sensors, *actuators, *((connectivity_id,) if connectivity_id else ()))
+        selected_ids = (
+            *sensors,
+            *actuators,
+            *((connectivity_id,) if connectivity_id else ()),
+        )
         if len(selected_ids) != len(set(selected_ids)):
             raise ProjectRequestError("Selected component IDs must be unique.")
 
@@ -256,12 +264,16 @@ def parse_configuration_options(
             raise ProjectRequestError("--config key must not be empty.")
         identity = (component_id, key)
         if identity in seen:
-            raise ProjectRequestError("Configuration keys must be unique per component.")
+            raise ProjectRequestError(
+                "Configuration keys must be unique per component."
+            )
         seen.add(identity)
         try:
             value = json.loads(raw_value)
         except (json.JSONDecodeError, TypeError) as error:
-            raise ProjectRequestError("--config value must be a JSON scalar.") from error
+            raise ProjectRequestError(
+                "--config value must be a JSON scalar."
+            ) from error
         if not isinstance(value, (str, int, float, bool)) or (
             isinstance(value, float) and not math.isfinite(value)
         ):
@@ -352,7 +364,11 @@ def _request_violations(
     for component_id, expected_kind in (
         *((component_id, "sensor") for component_id in request.sensor_ids),
         *((component_id, "actuator") for component_id in request.actuator_ids),
-        *((request.connectivity_id, "connectivity") for _ in (0,) if request.connectivity_id),
+        *(
+            (request.connectivity_id, "connectivity")
+            for _ in (0,)
+            if request.connectivity_id
+        ),
     ):
         actual_kind = policy.component_kind(component_id, framework_release)
         if actual_kind is not None and actual_kind != expected_kind:
@@ -438,7 +454,9 @@ def write_project_files(
     except (TypeError, ValueError) as error:
         return _generation_failure("planning", str(error), (), None)
     if not normalized_files:
-        return _generation_failure("planning", "No project files were rendered.", (), None)
+        return _generation_failure(
+            "planning", "No project files were rendered.", (), None
+        )
 
     if project_root.exists() or project_root.is_symlink():
         return CommandResult(
@@ -454,7 +472,9 @@ def write_project_files(
     try:
         project_root.parent.mkdir(parents=True, exist_ok=True)
         stage_root = Path(
-            tempfile.mkdtemp(prefix=f".{project_root.name}.miot-stage-", dir=project_root.parent)
+            tempfile.mkdtemp(
+                prefix=f".{project_root.name}.miot-stage-", dir=project_root.parent
+            )
         )
         staged_files: dict[PurePosixPath, Path] = {}
         for relative_path, content in normalized_files.items():
@@ -540,16 +560,22 @@ def _validate_rendered_files(files: Mapping[str, str]) -> dict[PurePosixPath, st
         if not isinstance(raw_path, str) or not isinstance(content, str):
             raise TypeError("Rendered project paths and contents must be strings.")
         if not raw_path or "\\" in raw_path or "\0" in raw_path:
-            raise ValueError("Rendered project paths must be safe relative POSIX paths.")
+            raise ValueError(
+                "Rendered project paths must be safe relative POSIX paths."
+            )
         path = PurePosixPath(raw_path)
         if (
             path.is_absolute()
             or any(part in {"", ".", ".."} for part in raw_path.split("/"))
             or (path.parts and path.parts[0].endswith(":"))
         ):
-            raise ValueError("Rendered project paths must not be absolute or traverse the root.")
+            raise ValueError(
+                "Rendered project paths must not be absolute or traverse the root."
+            )
         if path in normalized:
-            raise ValueError("Rendered project paths must be unique after normalization.")
+            raise ValueError(
+                "Rendered project paths must be unique after normalization."
+            )
         normalized[path] = content
     return dict(sorted(normalized.items(), key=lambda item: item[0].as_posix()))
 
@@ -566,7 +592,10 @@ def _existing_conflicts(project_root: Path) -> tuple[str, ...]:
     if project_root.is_symlink() or not project_root.is_dir():
         return (".",)
     entries = tuple(
-        sorted(path.relative_to(project_root).as_posix() for path in project_root.rglob("*"))
+        sorted(
+            path.relative_to(project_root).as_posix()
+            for path in project_root.rglob("*")
+        )
     )
     return entries or (".",)
 
@@ -610,7 +639,10 @@ def _copy_staged_file(source: Path, destination: Path) -> None:
     """
     created = False
     try:
-        with source.open("rb") as source_stream, destination.open("xb") as target_stream:
+        with (
+            source.open("rb") as source_stream,
+            destination.open("xb") as target_stream,
+        ):
             created = True
             shutil.copyfileobj(source_stream, target_stream)
     except OSError:
