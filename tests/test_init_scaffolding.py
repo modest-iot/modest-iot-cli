@@ -360,6 +360,80 @@ def test_init_generates_reviewed_arduino_cli_status_indicator_project(
     }
 
 
+def test_init_rejects_unverified_ide_without_creating_destination(
+    tmp_path, monkeypatch
+) -> None:
+    """Reject an IDE without exact evidence before creating project files.
+
+    Args:
+        tmp_path: Isolated command working directory.
+        monkeypatch: Pytest fixture used to set that working directory.
+
+    Returns:
+        ``None``.
+    """
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "status-indicator",
+            "--edition",
+            "arduino",
+            "--build-integration",
+            "arduino-cli",
+            "--board",
+            "board.esp32-devkit-v1",
+            "--actuator",
+            "actuator.status_indicator_led",
+            "--ide",
+            "arduino-ide",
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == ExitCode.OPERATION_FAILED
+    assert json.loads(result.stdout)["result"]["kind"] == "compatibility_rejected"
+    assert not (tmp_path / "status-indicator").exists()
+
+
+def test_init_rejects_unverified_simulator_without_creating_destination(
+    tmp_path, monkeypatch
+) -> None:
+    """Reject a simulator without exact evidence before creating project files.
+
+    Args:
+        tmp_path: Isolated command working directory.
+        monkeypatch: Pytest fixture used to set that working directory.
+
+    Returns:
+        ``None``.
+    """
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "status-indicator",
+            "--edition",
+            "arduino",
+            "--build-integration",
+            "arduino-cli",
+            "--board",
+            "board.esp32-devkit-v1",
+            "--actuator",
+            "actuator.status_indicator_led",
+            "--simulator",
+            "wokwi",
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == ExitCode.OPERATION_FAILED
+    assert json.loads(result.stdout)["result"]["kind"] == "compatibility_rejected"
+    assert not (tmp_path / "status-indicator").exists()
+
+
 def test_initialize_project_requires_a_target_renderer_even_after_policy_accepts(
     tmp_path, monkeypatch
 ) -> None:
