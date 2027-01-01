@@ -357,6 +357,26 @@ class CompatibilityPolicy:
             sorted(unique.values(), key=lambda item: (item.code, item.selection_paths))
         )
 
+    def component_kind(self, component_id: str, framework_release: str) -> str | None:
+        """Return the selected-release role for a component, when cataloged.
+
+        Args:
+            component_id: Catalog component identifier.
+            framework_release: Exact framework release being evaluated.
+
+        Returns:
+            The component's declared role, or ``None`` if no record exists for
+            this identifier and release.
+        """
+        return next(
+            (
+                component.kind
+                for component in self._components_by_id.get(component_id, ())
+                if component.framework_release == framework_release
+            ),
+            None,
+        )
+
     def available_components(self) -> Catalog:
         """Return components present in a valid, evidence-backed selection.
 
