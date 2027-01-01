@@ -19,7 +19,7 @@ At this stage, documentation, user research, and carefully scoped design proposa
 
 ## Code documentation
 
-Use Python's [PEP 257: Docstring Conventions](https://peps.python.org/pep-0257/) for code documentation. Write docstrings for public modules, classes, and functions where they clarify purpose or usage; use triple double quotes and follow PEP 257's summary-line and multi-line formatting guidance. Keep comments focused on implementation details rather than repeating API documentation.
+Use Python's [PEP 257: Docstring Conventions](https://peps.python.org/pep-0257/) for code documentation. Add non-empty docstrings to every package module, class, and function or method, including private definitions. The pytest suite checks this coverage; docstrings must also accurately describe parameters, return values, exceptions, and side effects where applicable. Use triple double quotes and follow PEP 257's summary-line and multi-line formatting guidance. Keep comments focused on implementation details rather than repeating API documentation.
 
 ## Commits, versions, and Git Flow
 
@@ -47,11 +47,13 @@ Use the helper’s corresponding start/finish operations rather than bypassing t
 Install the package and test dependencies, then run the test suite with:
 
 ```bash
-python -m pip install -e ".[test]"
+python -m pip install -e ".[test,lint]"
 python -m pytest
+python -m ruff check .
+python -m ruff format --check .
 ```
 
-GitHub Actions runs the suite on Python 3.12 and 3.14 for pushes and pull requests targeting `develop` or `main`. The [implementation-facing test plan](docs/test-plan.md) maps product acceptance criteria to tests and release gates, including checks for capabilities that are still planned. Python code documentation follows PEP 257.
+GitHub Actions runs the suite on Python 3.12 and 3.14 and runs Ruff lint and format checks for pushes and pull requests targeting `develop` or `main`; the suite includes an AST-based check for package docstring coverage. The [implementation-facing test plan](docs/test-plan.md) maps product acceptance criteria to tests and release gates, including checks for capabilities that are still planned. Python code documentation follows PEP 257.
 
 ## Pull request expectations
 
