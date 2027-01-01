@@ -1,6 +1,6 @@
 # Supported Combination Matrix
 
-> **Status:** This is the proposed Phase 1 compatibility baseline for `miot`. Metadata validation and fail-closed compatibility checks are implemented, but no generated project has yet been validated by this repository, so no target combination is currently supported.
+> **Status:** This is the Phase 1 compatibility baseline for `miot`. One exact selection is supported by generated-output review and Arduino CLI compilation: Arduino `v2.1.0`, `arduino-cli`, DOIT ESP32 DEVKIT V1, and `actuator.status_indicator_led`. This narrow evidence does not generalize to other selections or claim physical-device qualification.
 
 ## Baseline and terms
 
@@ -12,18 +12,26 @@ The earlier `--platform` proposal grouped unrelated values. The proposed contrac
 
 | Framework edition | Build integration | Phase 1 decision | Basis and boundary |
 |---|---|---|---|
-| `arduino` | `arduino-cli` | Framework candidate; not yet `miot`-supported | Framework `v2.1.0` is an Arduino library. The CLI-specific sketch layout, board selection, and generated project still require validation. |
+| `arduino` | `arduino-cli` | Supported only for the exact status-indicator selection below | Generated sketch validated with Arduino CLI `1.6.1`, Espressif core `4.0.0`, and framework `v2.1.0`; this does not establish general Arduino CLI target coverage. |
 | `arduino` | `platformio` | Framework candidate; not yet `miot`-supported | Framework `v2.1.0` is published through the PlatformIO Registry. The `miot` manifest, build configuration, and generated project still require validation. |
 | `arduino` | `cmake` | Not supported in Phase 1 | A native CMake project is a distinct build integration; CLion's ability to open CMake projects does not establish framework or generated-project compatibility. |
 | `esp-idf` | `esp-idf` | Upstream integration in development; not yet `miot`-supported | The upstream roadmap describes preparation for native ESP-IDF component support. No released framework version or generated `miot` project has been validated for this integration. |
 | `esp-idf` | `arduino-cli` or `platformio` | Not established; not supported by this matrix | These rows describe Arduino build workflows; native ESP-IDF component registration does not establish compatibility with either one. |
 | `esp-idf` | `cmake` | Not supported as a separate integration | Use the distinct `esp-idf` integration for the ESP-IDF-managed CMake workflow; generic CMake support is not implied. |
 
-The Arduino CLI and PlatformIO rows are candidates based on released upstream Arduino-library/distribution evidence only; `miot` does not currently accept or generate them. Native ESP-IDF is an upstream in-development candidate, not an available or validated `miot` target. Before any row is marked supported by `miot`, generated output must be validated against the declared framework release, selected board, and integration's documented build process.
+PlatformIO remains a candidate based on upstream distribution evidence; no `miot`-generated PlatformIO project is supported. Arduino CLI support is limited to the exact selection below; other Arduino CLI combinations remain unverified and are rejected. Native ESP-IDF is an upstream in-development candidate, not an available or validated `miot` target. Any additional support requires generated-output review and reproducible validation for the exact framework release, board, integration, and components.
+
+### Exact supported selection
+
+| Framework release | Edition | Build integration | Board | Components | Validated build environment |
+|---|---|---|---|---|---|
+| `v2.1.0` | `arduino` | `arduino-cli` | DOIT ESP32 DEVKIT V1 (`esp32:esp32:esp32doit-devkit-v1`) | `actuator.status_indicator_led` | Arduino CLI `1.6.1`, Espressif Arduino core `4.0.0` |
+
+The component is the upstream status-indicator example's external LED actuator on GPIO 27. The reviewed generated files and build evidence are documented in [the exact compatibility evidence](compatibility-evidence/arduino-cli-esp32-devkit-v1-v2.1.0.md). No simulator or IDE integration is included in this support row.
 
 ## IDE, simulator, and component constraints
 
-- Arduino IDE is an IDE choice, not a build integration. An Arduino sketch is a folder with a primary `.ino` whose name matches the folder; Arduino CLI optionally supports `sketch.yaml` project build profiles. Support for generating that profile depends on the selected CLI version and verified metadata. Selecting Arduino IDE does not establish that the generated sketch or `arduino-cli` workflow is supported by `miot`.
+- Arduino IDE is an IDE choice, not a build integration. An Arduino sketch is a folder with a primary `.ino` whose name matches the folder; Arduino CLI optionally supports `sketch.yaml` project build profiles. Support for generating that profile depends on the selected CLI version and verified metadata. The exact support row above is validated for Arduino CLI only; it is not evidence for an Arduino IDE workflow.
 - CLion is an IDE choice. Its PlatformIO integration opens a PlatformIO project using `platformio.ini`; any plugin-managed CMake support files are not a separate native CMake build mode for `miot`. A native CMake route requires an explicitly supported compatibility entry and generated `CMakeLists.txt`; the current generic CMake row is rejected in Phase 1. ESP-IDF also uses CMake internally, but its project/component conventions belong to the separate `esp-idf` integration. `CMakeFiles/` is generated build-tree state, not scaffold input or a source artifact.
 - Wokwi is an optional simulation overlay, not a standalone edition or build integration. For a verified scenario, `wokwi.toml` references expected firmware and optional debug-symbol outputs from the selected build integration, while `diagram.json` describes the simulated board and circuit. They are separate files; Wokwi does not compile the firmware. Do not infer general Wokwi coverage from the examples that have scenarios.
 - A board selection must be valid for the framework edition and build integration. Wokwi eligibility also requires a verified mapping from that board and selected components to a simulator scenario.
@@ -33,11 +41,12 @@ The Arduino CLI and PlatformIO rows are candidates based on released upstream Ar
 
 ## Implementation gate
 
-The initial implementation may target the `arduino-cli` and PlatformIO integrations marked as candidates above. Native ESP-IDF can be evaluated as an additional integration as upstream component support develops, but it remains outside the currently validated `miot` baseline. The matrix must move a row to “supported by `miot`” only after the generated project has reproducible validation for that exact framework release, board, and integration, and the support evidence is recorded. Do not expose generic native CMake as supported in Phase 1, or CLion and Wokwi as build integrations.
+The current `miot` baseline supports only the exact Arduino CLI status-indicator selection above. PlatformIO and native ESP-IDF remain candidates; native ESP-IDF can be evaluated as upstream component support develops. Any expansion requires reproducible generated-project validation and recorded evidence for the exact release, board, integration, and components. Do not expose generic native CMake as supported in Phase 1, or CLion and Wokwi as build integrations.
 
 ## Evidence
 
 - [Modest IoT Nano Framework `v2.1.0` README](https://github.com/modest-iot/modest-iot-nano-framework/blob/v2.1.0/README.md)
+- [Exact Arduino CLI status-indicator generated-output and build evidence](compatibility-evidence/arduino-cli-esp32-devkit-v1-v2.1.0.md)
 - [Modest IoT Nano Framework `v2.1.0` release notes](https://github.com/modest-iot/modest-iot-nano-framework/releases/tag/v2.1.0)
 - [Modest IoT Nano Framework improvement roadmap](https://github.com/modest-iot/modest-iot-nano-framework/blob/main/docs/improvements.md) — describes preparation for native ESP-IDF component support; roadmap evidence only, not a released support claim.
 - [Arduino CLI sketch specification](https://docs.arduino.cc/arduino-cli/sketch-specification)
