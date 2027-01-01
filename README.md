@@ -52,7 +52,7 @@ The planned stack targets Python 3.12 or newer, with Typer for the command-line 
 
 ## Installation and usage
 
-There is no supported public installation method or published release yet. The development package exposes `miot` and currently implements the catalog command, but this is not a supported release. When an installable release is published, this section will include verified installation instructions and examples.
+There is no supported public installation method or published release yet. The development package exposes `miot` and implements `catalog` and `init`; successful generation is limited to the exact status-indicator selection described above, and all other selections are rejected. This is not a supported public release. When one is published, this section will include verified installation instructions and examples.
 
 ## Contributing
 
