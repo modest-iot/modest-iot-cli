@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Root-level `miot --version` and `miot -V` options that report the installed package version.
+
+### Changed
+
+- Evolved the class diagram into synchronized implemented and planned-target views, and aligned the architecture guidance with that role.
+
 ## [0.1.0] - 2027-01-01
 
 ### Added
