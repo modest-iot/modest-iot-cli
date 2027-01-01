@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Versioned component and board-profile metadata validation, exact framework-release resolution, and fail-closed full-selection compatibility checks; the JSON metadata is included in the package, while the supported catalog remains empty pending reviewed generated-output evidence.
 - Initial project documentation for the CLI’s purpose, roadmap status, contribution process, accessibility expectations, user stories, and architectural direction.
 - Contributor guidance for Conventional Commits, Semantic Versioning, and Git Flow Helper branch practices.
+- GitHub Actions test workflow for Python 3.12 and 3.14 on pushes and pull requests targeting `develop` or `main`.
 - Updated the README and interface/support documentation to distinguish implemented commands from planned capabilities without claiming unverified target support.
 - README branding with the product logo and roadmap, Python-version, and license badges.
 
