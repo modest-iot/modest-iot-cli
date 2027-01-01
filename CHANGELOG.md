@@ -6,10 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
-
-- Root-level `miot --version` and `miot -V` options that report the installed package version.
-
 ### Changed
 
 - Evolved the class diagram into synchronized implemented and planned-target views, and aligned the architecture guidance with that role.
@@ -18,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Root-level `miot --version` and `miot -V` options that report the installed package version; both aliases are also exercised by release-artifact smoke checks.
 - `miot init` generation for the exact Arduino `v2.1.0` / Arduino CLI / DOIT ESP32 DEVKIT V1 status-indicator selection, with no-overwrite staged writes and rollback handling; other selections and IDE/simulator overlays without exact evidence remain rejected. Compilation evidence does not establish physical-device qualification.
 - Tag-triggered GitHub Release automation using the ecosystem `vX.Y.Z` convention; it verifies the tagged package version, builds and smoke-tests wheel and source distributions, and attaches them with the matching changelog section.
 - Ruff lint and format checks in GitHub Actions, with local contributor commands.
