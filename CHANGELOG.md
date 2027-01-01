@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Fail-closed `miot init` request validation and a no-overwrite staged file writer with rollback handling; project generation remains disabled until exact support evidence and target templates are available.
+- Ruff lint and format checks in GitHub Actions, with local contributor commands.
+- Pytest AST check requiring docstrings on every package module, class, and function or method.
 - Installable Typer CLI foundation with shared output and exit handling, schema-v1 project-manifest contracts, and the `miot catalog` command.
 - Versioned component and board-profile metadata validation, exact framework-release resolution, and fail-closed full-selection compatibility checks; the JSON metadata is included in the package, while the supported catalog remains empty pending reviewed generated-output evidence.
 - Initial project documentation for the CLI’s purpose, roadmap status, contribution process, accessibility expectations, user stories, and architectural direction.
