@@ -21,6 +21,7 @@ from .contracts import (
 )
 from .releases import ReleaseResolutionError, load_default_release_map
 from .scaffolding import ProjectRequest, ProjectRequestError, initialize_project
+from .templates import render_project_files
 
 app = typer.Typer(
     name="miot",
@@ -80,9 +81,9 @@ def init_command(
         typer.Exit: With the documented input, operation, or success status.
 
     Side Effects:
-        Currently performs validation only: no reviewed target template is
-        bundled, and the filesystem writer is reached only after compatibility
-        and template checks pass.
+        Generates the reviewed Arduino CLI status-indicator target when its
+        exact compatibility evidence matches; all other selections are rejected
+        before the filesystem writer is reached.
     """
     try:
         request = ProjectRequest.from_cli(
@@ -115,6 +116,7 @@ def init_command(
         framework_release,
         policy,
         Path.cwd(),
+        renderer=render_project_files,
     )
     result_payload = result.result
     if result_payload["kind"] == "compatibility_rejected":
