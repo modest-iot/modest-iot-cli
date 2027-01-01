@@ -16,7 +16,7 @@ Modest IoT is built around thoughtful, local-first connected systems. Its projec
 
 ## Project status
 
-Version `0.1.0` is a narrow preview and is not ready for general use. The foundation, `miot catalog`, fail-closed selection validation, and one narrow `miot init` project template are implemented. Only the status-indicator selection in the [compatibility matrix](docs/compatibility-matrix.md) is validated for generation and compilation; other target combinations and the other planned commands remain unavailable.
+Version `0.1.0` is a narrow preview and is not ready for general use. The foundation, root-level `miot --version` / `miot -V` options, `miot catalog`, fail-closed selection validation, and one narrow `miot init` project template are implemented. Only the status-indicator selection in the [compatibility matrix](docs/compatibility-matrix.md) is validated for generation and compilation; other target combinations and the other planned commands remain unavailable.
 
 The public Modest IoT website labels the `miot` CLI as Phase 1 roadmap work. Roadmap descriptions are plans, not availability or delivery guarantees.
 
@@ -52,7 +52,7 @@ The planned stack targets Python 3.12 or newer, with Typer for the command-line 
 
 ## Installation and usage
 
-There is no supported public installation channel yet. The `0.1.0` wheel and source distribution were built and smoke-tested from an isolated install on macOS with Python 3.14; broader platform support has not been established. The package requires Python 3.12 or newer and exposes `catalog` and `init`, but successful generation is limited to the exact status-indicator selection described above. Future distribution documentation will cover only channels and environments with verified support.
+There is no supported public installation channel yet. The `0.1.0` wheel and source distribution were built and smoke-tested from an isolated install on macOS with Python 3.14; broader platform support has not been established. The package requires Python 3.12 or newer and exposes root-level `miot --version` / `miot -V` options plus the `catalog` and `init` commands, but successful generation is limited to the exact status-indicator selection described above. Future distribution documentation will cover only channels and environments with verified support.
 
 ## Contributing
 
